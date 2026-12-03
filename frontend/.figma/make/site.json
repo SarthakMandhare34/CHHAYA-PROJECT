@@ -1,0 +1,10 @@
+{
+  "description": "Explore climate and habitat insights, urban heat and vegetation maps, and tree-planting plans to help cities and sustainability teams create greener, cooler communities.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

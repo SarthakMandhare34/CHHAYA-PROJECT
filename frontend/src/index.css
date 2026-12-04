@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=IBM+Plex+Sans:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@700;800&display=swap');
 @import 'tailwindcss';
 
 @custom-variant dark (&:where(.dark, .dark *));
@@ -52,6 +52,11 @@
     background: #bbf8d6;
     color: #17282f;
   }
+
+  .explore-panel {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(30, 90, 65, 0.35) transparent;
+  }
 }
 
 @theme {
@@ -63,6 +68,7 @@
     opacity: 0;
     transform: translateY(18px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -70,10 +76,12 @@
 }
 
 @keyframes map-float {
+
   0%,
   100% {
     transform: translateY(0);
   }
+
   50% {
     transform: translateY(-7px);
   }
@@ -83,6 +91,7 @@
   0% {
     box-shadow: 0 0 0 0 rgb(30 90 65 / 55%);
   }
+
   75%,
   100% {
     box-shadow: 0 0 0 18px rgb(30 90 65 / 0%);
@@ -94,6 +103,7 @@
     opacity: 0;
     transform: translateX(10px) scale(0.96);
   }
+
   to {
     opacity: 1;
     transform: translateX(0) scale(1);
@@ -104,9 +114,11 @@
   from {
     transform: rotate(0deg) scale(1);
   }
+
   50% {
     transform: rotate(180deg) scale(1.08);
   }
+
   to {
     transform: rotate(360deg) scale(1);
   }
@@ -117,6 +129,7 @@
     opacity: 0;
     transform: translateY(18px) scale(0.985);
   }
+
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
@@ -439,7 +452,7 @@
 }
 
 @media print {
-  body > * {
+  body>* {
     visibility: hidden;
   }
 
@@ -456,4 +469,153 @@
     border-radius: 0;
     background: white;
   }
+}
+
+
+/* ==========================================================================
+   Explore Your City (/explore) Design Tokens & Utilities
+   ========================================================================== */
+:root {
+  --bg: #e6eee9;
+  --surface: #f3f8f5;
+  --surface-2: #dce7e1;
+  --ink: #10282a;
+  --ink-2: #3d5957;
+  --line: #b8cbc2;
+  --accent: #1f6f54;
+  --on-accent: #ffffff;
+  --heat: #b8400c;
+  --neo-light: rgba(255, 255, 255, 0.95);
+  --neo-dark: rgba(143, 167, 155, 0.6);
+  --map-land: #d5e3db;
+  --map-sea: #bcd6db;
+}
+
+.dark,
+[data-theme='dark'] {
+  --bg: #0a1a1d;
+  --surface: #11272b;
+  --surface-2: #0c1e22;
+  --ink: #e3efea;
+  --ink-2: #a3bdb8;
+  --line: #2b4a50;
+  --accent: #5fd3a4;
+  --on-accent: #06221a;
+  --heat: #ff9a5c;
+  --neo-light: rgba(30, 61, 68, 0.85);
+  --neo-dark: rgba(2, 8, 10, 0.9);
+  --map-land: #0f2428;
+  --map-sea: #06222a;
+}
+
+.font-fraunces {
+  font-family: 'Fraunces', Georgia, serif;
+}
+
+.font-ibm {
+  font-family: 'IBM Plex Sans', sans-serif;
+}
+
+.explore-panel {
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  box-shadow: 0 10px 30px -6px rgba(16, 40, 42, 0.16);
+}
+
+.dark .explore-panel,
+[data-theme='dark'] .explore-panel {
+  box-shadow: 0 10px 30px -6px rgba(2, 8, 10, 0.55);
+}
+
+.neo-btn {
+  border: 1px solid var(--line);
+  box-shadow:
+    -4px -4px 8px var(--neo-light),
+    4px 4px 8px var(--neo-dark);
+  transition:
+    transform 140ms ease,
+    box-shadow 140ms ease,
+    background-color 140ms ease,
+    opacity 140ms ease;
+}
+
+.neo-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.neo-btn:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow:
+    inset -3px -3px 6px var(--neo-light),
+    inset 3px 3px 6px var(--neo-dark);
+}
+
+.neo-btn:focus-visible,
+.explore-focus:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.inset-field {
+  background-color: var(--surface-2);
+  border: 1px solid var(--line);
+  box-shadow:
+    inset -3px -3px 6px var(--neo-light),
+    inset 3px 3px 6px var(--neo-dark);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .neo-btn,
+  .explore-panel,
+  * {
+    scroll-behavior: auto !important;
+  }
+}
+
+
+/* Keep MapLibre attribution icon clear of the floating right-hand panel */
+@media (min-width: 1024px) {
+  .maplibregl-ctrl-bottom-right {
+    right: 372px !important;
+    bottom: 16px !important;
+  }
+}
+
+@keyframes chhaya-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+.chhaya-sweep-bar {
+  animation: chhaya-sweep 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes chhaya-radar-pulse {
+  0% {
+    transform: translate(-50%, -50%) scale(0.6);
+    opacity: 0.75;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(2.8);
+    opacity: 0;
+  }
+}
+
+.chhaya-pin-radar::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 82%;
+  width: 34px;
+  height: 34px;
+  border-radius: 9999px;
+  border: 2px solid #1E5A41;
+  background: rgba(30, 90, 65, 0.18);
+  pointer-events: none;
+  animation: chhaya-radar-pulse 1.5s ease-out infinite;
 }

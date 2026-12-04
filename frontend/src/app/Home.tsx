@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { Link } from 'react-router'
 import {
   ArrowRight,
   BarChart3,
@@ -31,6 +32,7 @@ import {
   X,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import { HeroEarthBackground } from '../components/HeroEarthBackground'
 
 const primaryFeatures = [
   {
@@ -457,9 +459,10 @@ export function Home() {
       <main>
         <section
           id="top"
-          className="relative flex min-h-[100svh] scroll-mt-20 items-center justify-center bg-[#FAFBFD] px-5 pb-24 pt-32 dark:bg-[#17282F] sm:px-8"
+          className="relative flex min-h-[100svh] scroll-mt-20 items-center justify-center overflow-hidden bg-[#FAFBFD] px-5 pb-24 pt-32 dark:bg-[#17282F] sm:px-8"
         >
-          <div className="hero-enter mx-auto max-w-5xl text-center">
+          <HeroEarthBackground />
+          <div className="hero-enter relative z-10 mx-auto max-w-5xl text-center">
             <p className="mb-5 text-xs font-bold uppercase tracking-[0.28em] text-[#344C44] dark:text-[#BBF8D6]">
               Climate intelligence for resilient cities
             </p>
@@ -477,8 +480,8 @@ export function Home() {
               sustainable urban greening.
             </p>
             <div className="mt-9 flex flex-col items-center justify-center gap-4 sm:flex-row">
-              <a
-                href="#features"
+              <Link
+                to="/explore"
                 className="neu-btn-primary group inline-flex w-full items-center justify-center gap-2 rounded-full px-7 py-3.5 text-sm font-semibold sm:w-auto"
               >
                 Explore Platform
@@ -486,7 +489,7 @@ export function Home() {
                   size={17}
                   className="transition-transform group-hover:translate-x-1"
                 />
-              </a>
+              </Link>
               <a
                 href="#about"
                 className="neu-btn-secondary inline-flex w-full items-center justify-center rounded-full px-7 py-3.5 text-sm font-semibold sm:w-auto"
@@ -508,7 +511,7 @@ export function Home() {
           <a
             href="#about"
             aria-label="Scroll to learn more"
-            className="absolute bottom-7 left-1/2 flex -translate-x-1/2 flex-col items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-[#344C44] dark:text-[#9EBCB0]"
+            className="absolute bottom-7 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-[#344C44] dark:text-[#9EBCB0]"
           >
             Scroll
             <ChevronDown size={19} className="animate-bounce text-[#1E5A41] dark:text-[#C6EF77]" />

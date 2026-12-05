@@ -588,6 +588,82 @@ export async function fetchCoolingRecommendations(
   return (await res.json()) as CoolingRecommendationResponse
 }
 
+export interface TreeRecommendationItem {
+  common_name: string
+  scientific_name: string
+  family: string
+  suitability_score: number
+  planting_share_pct: number
+  estimated_saplings: number
+  why_required: string
+  why_beneficial: string
+  water_need: string
+  drought_tolerance: string
+  root_suitability: string
+  mature_canopy_m2: number
+  gbif_verified: boolean
+  gbif_taxon_key: number | null
+  gbif_url: string | null
+  local_occurrences_50km: number | null
+  reference_source: string
+  unit_planting_cost_inr: number
+  unit_maintenance_3yr_inr: number
+  unit_total_cost_inr: number
+  estimated_planting_cost_inr: number
+  estimated_maintenance_3yr_inr: number
+  estimated_total_cost_inr: number
+}
+
+export interface TreeCostSummary {
+  total_saplings: number
+  total_planting_cost_inr: number
+  total_maintenance_3yr_inr: number
+  total_3yr_budget_inr: number
+  avg_cost_per_tree_inr: number
+  cost_basis: string
+}
+
+export interface TreeRecommendationResponse {
+  location: string
+  biogeographic_zone: string
+  lst_c: number | null
+  ndvi_mean: number | null
+  plantable_ha: number
+  total_trees_capacity: number
+  gbif_api_status: string
+  recommendations: TreeRecommendationItem[]
+  cost_summary: TreeCostSummary
+  data_sources: string[]
+}
+
+export async function fetchTreeRecommendations(
+  params: {
+    lat: number
+    lng: number
+    radiusKm: RadiusKm
+    period: string
+    name?: string | null
+    zone?: Record<string, unknown> | null
+  },
+  signal?: AbortSignal,
+): Promise<TreeRecommendationResponse | null> {
+  const res = await fetch(`${API_BASE}/api/v1/local/tree-recommendations`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      lat: Number(params.lat.toFixed(4)),
+      lng: Number(params.lng.toFixed(4)),
+      r: params.radiusKm,
+      period: params.period.toLowerCase(),
+      name: params.name ?? null,
+      zone: params.zone ?? null,
+    }),
+    signal,
+  })
+  if (!res.ok) return null
+  return (await res.json()) as TreeRecommendationResponse
+}
+
 export async function fetchLocalCorrelation(
   lat: number,
   lng: number,
@@ -1117,4 +1193,218 @@ export async function fetchCollaborationRequests(
     throw new Error(`Failed to load collaborations (${res.status})`)
   }
   return (await res.json()) as CollaborationRecord[]
+}
+
+export async function updateCollaborationStatus(
+  requestId: string,
+  requestStatus: 'Pending' | 'Contacted' | 'Accepted' | 'Rejected',
+): Promise<CollaborationRecord> {
+  const res = await fetch(`${API_BASE}/api/v1/collaboration-requests/${encodeURIComponent(requestId)}/status`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ request_status: requestStatus }),
+  })
+  if (!res.ok) {
+    throw new Error(`Failed to update collaboration status (${res.status})`)
+  }
+  return (await res.json()) as CollaborationRecord
+}
+
+export type FieldReviewStatus = 'Submitted' | 'Under Review' | 'Reviewed' | 'Rejected'
+
+export interface FieldZone {
+  zone_id: string
+  project_id: string
+  zone_name: string
+  assigned_area_ha: number
+  target_trees: number
+  reported_trees: number
+  reviewed_trees: number
+  reported_progress_pct: number
+  reviewed_progress_pct: number
+  pending_updates: number
+}
+
+export interface FieldUpdate {
+  update_id: string
+  project_id: string
+  zone_id: string
+  zone_name: string
+  trees_planted: number
+  plantation_date: string
+  description: string
+  photograph_url: string | null
+  review_status: FieldReviewStatus
+  submitted_at: string
+}
+
+export interface SurvivalCheck {
+  check_id: string
+  project_id: string
+  zone_id: string | null
+  zone_name: string | null
+  original_trees_planted: number
+  surviving_trees: number
+  survival_pct: number
+  follow_up_date: string
+  photograph_url: string | null
+  description: string
+  submitted_at: string
+}
+
+export interface FieldProject {
+  project_id: string
+  organisation_id: string
+  organisation_name: string
+  collaboration_request_id: string | null
+  project_name: string
+  location: string
+  assigned_area_ha: number
+  target_trees: number
+  start_date: string
+  expected_completion_date: string
+  description: string
+  token_active: boolean
+  token_revoked: boolean
+  submission_token?: string | null
+  reported_trees: number
+  reviewed_trees: number
+  reported_progress_pct: number
+  reviewed_progress_pct: number
+  pending_updates: number
+  remaining_target: number
+  latest_survival_pct: number | null
+  zones: FieldZone[]
+  updates: FieldUpdate[]
+  survival_checks: SurvivalCheck[]
+  created_at: string
+}
+
+export interface FieldProjectCreatePayload {
+  project_name: string
+  organisation_id: string
+  collaboration_request_id?: string | null
+  location: string
+  assigned_area_ha: number
+  target_trees: number
+  start_date: string
+  expected_completion_date: string
+  description: string
+}
+
+export interface PublicNgoProject {
+  project_name: string
+  organisation_name: string
+  location: string
+  assigned_area_ha: number
+  target_trees: number
+  start_date: string
+  expected_completion_date: string
+  description: string
+  zones: Array<{
+    zone_id: string
+    zone_name: string
+    assigned_area_ha: number
+    target_trees: number
+  }>
+}
+
+export function resolveUploadUrl(path: string | null): string | null {
+  if (!path) return null
+  return path.startsWith('/') ? `${API_BASE}${path}` : path
+}
+
+export async function fetchFieldProjects(signal?: AbortSignal): Promise<FieldProject[]> {
+  const res = await fetch(`${API_BASE}/api/v1/field-projects`, { signal })
+  if (!res.ok) throw new Error(`Failed to load field projects (${res.status})`)
+  return (await res.json()) as FieldProject[]
+}
+
+export async function createFieldProject(payload: FieldProjectCreatePayload): Promise<FieldProject> {
+  const res = await fetch(`${API_BASE}/api/v1/field-projects`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  if (!res.ok) {
+    const err = (await res.json().catch(() => ({}))) as { detail?: string }
+    throw new Error(err.detail || `Failed to create field project (${res.status})`)
+  }
+  return (await res.json()) as FieldProject
+}
+
+export async function addFieldZone(
+  projectId: string,
+  payload: { zone_name: string; assigned_area_ha: number; target_trees: number },
+): Promise<FieldZone> {
+  const res = await fetch(`${API_BASE}/api/v1/field-projects/${encodeURIComponent(projectId)}/zones`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  if (!res.ok) {
+    const err = (await res.json().catch(() => ({}))) as { detail?: string }
+    throw new Error(err.detail || `Failed to add zone (${res.status})`)
+  }
+  return (await res.json()) as FieldZone
+}
+
+export async function updateFieldUpdateStatus(updateId: string, reviewStatus: FieldReviewStatus): Promise<FieldUpdate> {
+  const res = await fetch(`${API_BASE}/api/v1/field-updates/${encodeURIComponent(updateId)}/status`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ review_status: reviewStatus }),
+  })
+  if (!res.ok) throw new Error(`Failed to update review status (${res.status})`)
+  return (await res.json()) as FieldUpdate
+}
+
+export async function regenerateFieldProjectToken(
+  projectId: string,
+): Promise<{ project_id: string; submission_token: string; token_active: boolean }> {
+  const res = await fetch(`${API_BASE}/api/v1/field-projects/${encodeURIComponent(projectId)}/token/regenerate`, {
+    method: 'POST',
+  })
+  if (!res.ok) throw new Error(`Failed to regenerate link (${res.status})`)
+  return (await res.json()) as { project_id: string; submission_token: string; token_active: boolean }
+}
+
+export async function revokeFieldProjectToken(projectId: string): Promise<void> {
+  const res = await fetch(`${API_BASE}/api/v1/field-projects/${encodeURIComponent(projectId)}/token/revoke`, {
+    method: 'POST',
+  })
+  if (!res.ok) throw new Error(`Failed to revoke link (${res.status})`)
+}
+
+export async function fetchPublicNgoProject(token: string, signal?: AbortSignal): Promise<PublicNgoProject> {
+  const res = await fetch(`${API_BASE}/api/v1/ngo/submit/${encodeURIComponent(token)}`, { signal })
+  if (!res.ok) {
+    const err = (await res.json().catch(() => ({}))) as { detail?: string }
+    throw new Error(err.detail || 'Submission link is invalid or has been revoked.')
+  }
+  return (await res.json()) as PublicNgoProject
+}
+
+export async function submitPublicNgoUpdate(token: string, formData: FormData): Promise<FieldUpdate> {
+  const res = await fetch(`${API_BASE}/api/v1/ngo/submit/${encodeURIComponent(token)}/updates`, {
+    method: 'POST',
+    body: formData,
+  })
+  if (!res.ok) {
+    const err = (await res.json().catch(() => ({}))) as { detail?: string }
+    throw new Error(err.detail || `Failed to submit update (${res.status})`)
+  }
+  return (await res.json()) as FieldUpdate
+}
+
+export async function submitPublicNgoSurvivalCheck(token: string, formData: FormData): Promise<SurvivalCheck> {
+  const res = await fetch(`${API_BASE}/api/v1/ngo/submit/${encodeURIComponent(token)}/survival-checks`, {
+    method: 'POST',
+    body: formData,
+  })
+  if (!res.ok) {
+    const err = (await res.json().catch(() => ({}))) as { detail?: string }
+    throw new Error(err.detail || `Failed to submit survival check (${res.status})`)
+  }
+  return (await res.json()) as SurvivalCheck
 }

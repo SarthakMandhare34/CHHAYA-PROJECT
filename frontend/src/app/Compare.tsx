@@ -324,25 +324,24 @@ export function Compare() {
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--ink)]">
       <header className="sticky top-0 z-40 border-b border-[var(--line)] bg-[var(--surface)]/90 px-5 py-3 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between">
-          <div className="flex items-center gap-6">
-            <Link to="/" className="font-display flex items-center text-[24px] font-extrabold tracking-[-0.07em]">
-              छा<span className="text-[var(--accent)]">YA</span>
-            </Link>
-            <nav className="hidden items-center gap-2 text-[13px] md:flex" aria-label="Primary">
-              <Link to="/" className="rounded-[10px] px-3 py-1.5 text-[var(--ink-2)] hover:text-[var(--ink)]">Overview</Link>
-              <Link to="/explore" className="rounded-[10px] px-3 py-1.5 text-[var(--ink-2)] hover:text-[var(--ink)]">Explore</Link>
-              <Link to="/priority-zones" className="rounded-[10px] px-3 py-1.5 text-[var(--ink-2)] hover:text-[var(--ink)]">Priority zones</Link>
-              <Link to="/compare" className="rounded-[10px] bg-[var(--accent)] px-3 py-1.5 font-medium text-[var(--on-accent)]">Compare</Link>
-              <Link to="/method" className="rounded-[10px] px-3 py-1.5 text-[var(--ink-2)] hover:text-[var(--ink)]">Method</Link>
-            </nav>
-          </div>
+        <div className="mx-auto grid max-w-6xl grid-cols-[1fr_auto] items-center gap-4 md:grid-cols-[1fr_auto_1fr]">
+          <Link to="/" className="font-display flex justify-self-start items-center text-[24px] font-extrabold leading-none tracking-[-0.07em]">
+            छा<span className="text-[var(--accent)]">YA</span>
+          </Link>
+
+          <nav className="hidden items-center justify-self-center gap-2 text-[13px] md:flex" aria-label="Primary">
+            <Link to="/" className="inline-flex h-9 items-center rounded-[10px] px-3 text-[var(--ink-2)] hover:text-[var(--ink)]">Overview</Link>
+            <Link to="/explore" className="inline-flex h-9 items-center rounded-[10px] px-3 text-[var(--ink-2)] hover:text-[var(--ink)]">Explore</Link>
+            <Link to="/priority-zones" className="inline-flex h-9 items-center rounded-[10px] px-3 text-[var(--ink-2)] hover:text-[var(--ink)]">Priority zones</Link>
+            <Link to="/compare" className="inline-flex h-9 items-center rounded-[10px] bg-[var(--accent)] px-3 font-medium text-[var(--on-accent)]">Compare</Link>
+            <Link to="/method" className="inline-flex h-9 items-center rounded-[10px] px-3 text-[var(--ink-2)] hover:text-[var(--ink)]">Method</Link>
+          </nav>
 
           <button
             type="button"
             onClick={toggleTheme}
             aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] border border-[var(--line)] bg-[var(--surface-2)] text-[var(--ink)] transition-colors hover:border-[var(--accent)]/50 hover:text-[var(--accent)]"
+            className="inline-flex h-9 w-9 shrink-0 justify-self-end items-center justify-center rounded-[11px] border border-[var(--line)] bg-[var(--surface-2)] text-[var(--ink)] transition-colors hover:border-[var(--accent)]/50 hover:text-[var(--accent)]"
           >
             {isDark ? <Sun size={15} /> : <Moon size={15} />}
           </button>

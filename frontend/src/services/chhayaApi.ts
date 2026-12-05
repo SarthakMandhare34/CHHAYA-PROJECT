@@ -208,16 +208,45 @@ export async function fetchLocalHotspots(
   }
 }
 
+export interface PriorityZoneGeoJSON {
+  type: 'FeatureCollection'
+  features: Array<{
+    type: 'Feature'
+    geometry: GeoJsonPolygon
+    properties: {
+      id: string
+      name?: string | null
+      distance_km?: number | null
+      direction?: string | null
+      rank?: number | null
+      priority_score?: number | null
+      plantable_ha?: number | null
+      lst_celsius?: number | null
+      mean_ndvi?: number | null
+      tree_cover_pct?: number | null
+      trees_needed?: number | null
+      expected_cooling_c?: number | null
+      population?: number | null
+      vulnerable_sites?: number | null
+      plantation_reasoning?: string | null
+      cooling_note?: string | null
+      [key: string]: unknown
+    }
+  }>
+  meta?: LocalPriorityZonesData['meta']
+}
+
 export async function fetchLocalPriorityZones(
   lat: number,
   lng: number,
   radiusKm: RadiusKm,
   period: string,
   signal?: AbortSignal,
+  limit = 5,
 ): Promise<LocalPriorityZonesData | null> {
   try {
     const res = await fetch(
-      `${API_BASE}/api/v1/local/priority-zones?lat=${lat.toFixed(4)}&lng=${lng.toFixed(4)}&r=${radiusKm}&period=${encodeURIComponent(period.toLowerCase())}&limit=5`,
+      `${API_BASE}/api/v1/local/priority-zones?lat=${lat.toFixed(4)}&lng=${lng.toFixed(4)}&r=${radiusKm}&period=${encodeURIComponent(period.toLowerCase())}&limit=${limit}`,
       { signal },
     )
     if (!res.ok) return null
@@ -226,6 +255,74 @@ export async function fetchLocalPriorityZones(
     if ((err as Error).name === 'AbortError') throw err
     return null
   }
+}
+
+export async function fetchLocalPriorityGeoJSON(
+  lat: number,
+  lng: number,
+  radiusKm: RadiusKm,
+  period: string,
+  signal?: AbortSignal,
+  limit = 200,
+): Promise<PriorityZoneGeoJSON | null> {
+  try {
+    const res = await fetch(
+      `${API_BASE}/api/v1/local/priority-zones?lat=${lat.toFixed(4)}&lng=${lng.toFixed(4)}&r=${radiusKm}&period=${encodeURIComponent(period.toLowerCase())}&limit=${limit}&format=geojson`,
+      { signal },
+    )
+    if (!res.ok) return null
+    return (await res.json()) as PriorityZoneGeoJSON
+  } catch (err) {
+    if ((err as Error).name === 'AbortError') throw err
+    return null
+  }
+}
+
+export interface PriorityZoneExplanation {
+  headline: string
+  why_selected: string
+  key_drivers: Array<{ factor: string; metric: string; impact: string }>
+  action_plan: string[]
+  recommended_species: Array<{ common: string; scientific: string; benefit: string }>
+  model_used: string
+  ai_generated: boolean
+}
+
+export async function explainPriorityZone(
+  zone: Record<string, unknown>,
+  areaContext: Record<string, unknown>,
+  signal?: AbortSignal,
+): Promise<PriorityZoneExplanation | null> {
+  try {
+    const res = await fetch(`${API_BASE}/api/v1/local/priority-zones/explain`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ zone, area_context: areaContext }),
+      signal,
+    })
+    if (!res.ok) return null
+    return (await res.json()) as PriorityZoneExplanation
+  } catch (err) {
+    if ((err as Error).name === 'AbortError') throw err
+    return null
+  }
+}
+
+export async function askPriorityZoneQuestion(
+  question: string,
+  zone: Record<string, unknown>,
+  areaContext: Record<string, unknown>,
+  history: Array<{ role: 'user' | 'assistant'; content: string }> = [],
+  signal?: AbortSignal,
+): Promise<{ answer: string; model_used: string; ai_generated: boolean } | null> {
+  const res = await fetch(`${API_BASE}/api/v1/local/priority-zones/ask`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ question, zone, area_context: areaContext, history }),
+    signal,
+  })
+  if (!res.ok) return null
+  return (await res.json()) as { answer: string; model_used: string; ai_generated: boolean }
 }
 
 export async function fetchLocalCorrelation(

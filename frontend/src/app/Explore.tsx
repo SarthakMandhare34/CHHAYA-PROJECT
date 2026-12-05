@@ -1192,46 +1192,44 @@ export function Explore() {
       />
 
       {/* Desktop Top Header Pill */}
-      <header className="explore-panel fixed left-5 right-5 top-4 z-30 hidden h-[60px] items-center justify-between rounded-[22px] px-5 lg:flex">
-        <div className="flex items-center gap-6">
-          <Link
-            to="/"
-            className="explore-focus font-display flex items-center text-[24px] font-extrabold leading-none tracking-[-0.07em] text-[#17282F] dark:text-[#E9F6ED]"
-          >
-            छा
-            <span className="text-[#1E5A41] dark:text-[#C6EF77]">YA</span>
-          </Link>
+      <header className="explore-panel fixed left-5 right-5 top-4 z-30 hidden h-[60px] grid-cols-[1fr_auto_1fr] items-center gap-4 rounded-[22px] px-5 lg:grid">
+        <Link
+          to="/"
+          className="explore-focus font-display flex justify-self-start items-center text-[24px] font-extrabold leading-none tracking-[-0.07em] text-[#17282F] dark:text-[#E9F6ED]"
+        >
+          छा
+          <span className="text-[#1E5A41] dark:text-[#C6EF77]">YA</span>
+        </Link>
 
-          <nav aria-label="Primary" className="flex items-center gap-1.5 text-[13px] font-medium">
-            {[
-              { label: 'Overview', to: '/' },
-              { label: 'Explore', to: '/explore', active: true },
-              {
-                label: 'Priority zones',
-                to: `/priority-zones${focus ? `?lat=${focus.lat.toFixed(4)}&lng=${focus.lng.toFixed(4)}&r=${focus.radiusKm}&period=${encodeURIComponent(String(period).toLowerCase())}${focus.name ? `&name=${encodeURIComponent(focus.name)}` : ''}` : ''}`,
-              },
-              {
-                label: 'Compare',
-                to: `/compare${focus ? `?lat=${focus.lat.toFixed(4)}&lng=${focus.lng.toFixed(4)}&r=${focus.radiusKm}&period=${encodeURIComponent(String(period))}${focus.name ? `&name=${encodeURIComponent(focus.name)}` : ''}` : ''}`,
-              },
-              { label: 'Method', to: '/method' },
-            ].map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                className={`inline-flex h-9 items-center rounded-[11px] px-3 transition-colors ${
-                  item.active
-                    ? 'bg-[var(--accent)] text-[var(--on-accent)]'
-                    : 'text-[var(--ink-2)] hover:bg-[var(--surface-2)] hover:text-[var(--ink)]'
-                }`}
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
-        </div>
+        <nav aria-label="Primary" className="flex items-center justify-self-center gap-1.5 text-[13px] font-medium">
+          {[
+            { label: 'Overview', to: '/' },
+            { label: 'Explore', to: '/explore', active: true },
+            {
+              label: 'Priority zones',
+              to: `/priority-zones${focus ? `?lat=${focus.lat.toFixed(4)}&lng=${focus.lng.toFixed(4)}&r=${focus.radiusKm}&period=${encodeURIComponent(String(period).toLowerCase())}${focus.name ? `&name=${encodeURIComponent(focus.name)}` : ''}` : ''}`,
+            },
+            {
+              label: 'Compare',
+              to: `/compare${focus ? `?lat=${focus.lat.toFixed(4)}&lng=${focus.lng.toFixed(4)}&r=${focus.radiusKm}&period=${encodeURIComponent(String(period))}${focus.name ? `&name=${encodeURIComponent(focus.name)}` : ''}` : ''}`,
+            },
+            { label: 'Method', to: '/method' },
+          ].map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              className={`inline-flex h-9 items-center rounded-[11px] px-3 transition-colors ${
+                item.active
+                  ? 'bg-[var(--accent)] text-[var(--on-accent)]'
+                  : 'text-[var(--ink-2)] hover:bg-[var(--surface-2)] hover:text-[var(--ink)]'
+              }`}
+            >
+              {item.label}
+            </Link>
+          ))}
+        </nav>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center justify-self-end gap-2.5">
           {focus && (
             <span className="hidden h-9 items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface-2)] px-3.5 text-[11.5px] leading-none text-[var(--ink-2)] xl:inline-flex">
               <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />

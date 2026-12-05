@@ -1,7 +1,8 @@
 import json
 import asyncio
 import logging
-from typing import Literal
+from typing import Any, Literal
+from pydantic import BaseModel, Field
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy.orm import Session
@@ -384,7 +385,7 @@ def local_hotspots(
     )
 
 
-@router.get("/local/priority-zones", response_model=LocalPriorityZonesResponse)
+@router.get("/local/priority-zones", response_model=None)
 def local_priority_zones(
     lat: float = Query(..., ge=-90.0, le=90.0),
     lng: float = Query(..., ge=-180.0, le=180.0),
@@ -674,3 +675,34 @@ def local_scene_metrics(
         return get_single_date_metrics(focus.lat, focus.lng, focus.radius_km, date, layer)
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Single-date metrics unavailable: {exc}")
+
+
+class PriorityExplainRequest(BaseModel):
+    zone: dict[str, Any]
+    area_context: dict[str, Any] = Field(default_factory=dict)
+
+
+class PriorityAskRequest(BaseModel):
+    question: str
+    zone: dict[str, Any]
+    area_context: dict[str, Any] = Field(default_factory=dict)
+    history: list[dict[str, str]] = Field(default_factory=list)
+
+
+@router.post("/local/priority-zones/explain")
+def local_priority_zone_explain(payload: PriorityExplainRequest):
+    from app.services.ai_interpreter import explain_priority_zone
+
+    return explain_priority_zone(payload.zone, payload.area_context)
+
+
+@router.post("/local/priority-zones/ask")
+def local_priority_zone_ask(payload: PriorityAskRequest):
+    from app.services.ai_interpreter import ask_priority_zone_question
+
+    return ask_priority_zone_question(
+        payload.question,
+        payload.zone,
+        payload.area_context,
+        payload.history,
+    )

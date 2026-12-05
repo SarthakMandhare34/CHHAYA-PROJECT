@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
+import { Moon, Sun } from 'lucide-react'
 
 const PAGE_COPY: Record<string, { title: string; subtitle: string; body: string }> = {
   '/priority-zones': {
@@ -28,6 +30,23 @@ export function InfoPage() {
   const { pathname } = useLocation()
   const info = PAGE_COPY[pathname] ?? PAGE_COPY['/method']
 
+  const [isDark, setIsDark] = useState<boolean>(() => {
+    if (typeof document === 'undefined') return false
+    try {
+      const saved = window.localStorage.getItem('chhaya-theme')
+      if (saved === 'dark' || saved === 'light') return saved === 'dark'
+    } catch {}
+    return document.documentElement.classList.contains('dark')
+  })
+
+  useEffect(() => {
+    document.documentElement.classList.remove('theme-dark')
+    document.documentElement.classList.toggle('dark', isDark)
+    try {
+      window.localStorage.setItem('chhaya-theme', isDark ? 'dark' : 'light')
+    } catch {}
+  }, [isDark])
+
   const navLinks = [
     { to: '/', label: 'Home' },
     { to: '/explore', label: 'Explore your city' },
@@ -38,15 +57,15 @@ export function InfoPage() {
 
   return (
     <div className="min-h-screen bg-[var(--bg-page)] text-[var(--text-primary)]">
-      <header className="sticky top-0 z-40 flex h-16 items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 lg:h-[72px] lg:px-6">
+      <header className="sticky top-0 z-40 flex h-16 items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 lg:grid lg:h-[72px] lg:grid-cols-[1fr_auto_1fr] lg:items-center lg:gap-4 lg:px-6">
         <Link
           to="/"
-          className="font-display flex items-center text-[24px] font-extrabold tracking-[-0.07em] text-[#17282F] dark:text-[#E9F6ED]"
+          className="font-display flex justify-self-start items-center text-[24px] font-extrabold leading-none tracking-[-0.07em] text-[#17282F] dark:text-[#E9F6ED]"
         >
           छा<span className="text-[#1E5A41] dark:text-[#C6EF77]">YA</span>
         </Link>
 
-        <nav className="hidden items-center gap-6 lg:flex" aria-label="Primary">
+        <nav className="hidden items-center justify-self-center gap-6 lg:flex" aria-label="Primary">
           {navLinks.map((item) => {
             const active = pathname === item.to
             return (
@@ -66,12 +85,22 @@ export function InfoPage() {
           })}
         </nav>
 
-        <Link
-          to="/explore"
-          className="neu-btn-primary rounded-[14px] px-4 py-2 text-[13px] font-semibold"
-        >
-          Open Map
-        </Link>
+        <div className="flex items-center justify-self-end gap-2.5">
+          <Link
+            to="/explore"
+            className="neu-btn-primary rounded-[14px] px-4 py-2 text-[13px] font-semibold"
+          >
+            Open Map
+          </Link>
+          <button
+            type="button"
+            onClick={() => setIsDark((v) => !v)}
+            aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] border border-[var(--line)] bg-[var(--surface-2)] text-[var(--ink)] transition-colors hover:border-[var(--accent)]/50 hover:text-[var(--accent)]"
+          >
+            {isDark ? <Sun size={15} /> : <Moon size={15} />}
+          </button>
+        </div>
       </header>
 
       <main className="mx-auto max-w-3xl px-6 py-14">

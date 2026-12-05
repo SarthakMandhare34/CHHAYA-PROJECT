@@ -367,12 +367,12 @@ export function Home() {
           style={{ width: `${scrollProgress}%` }}
           aria-hidden="true"
         />
-        <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between px-5 sm:px-8 lg:px-12">
-          <a href="#top" className="text-[1.7rem] leading-none" aria-label="CHHAYA home">
+        <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between px-5 sm:px-8 lg:px-12 md:grid md:grid-cols-[1fr_auto_1fr] md:gap-4">
+          <a href="#top" className="justify-self-start text-[1.7rem] leading-none" aria-label="CHHAYA home">
             <Brand />
           </a>
 
-          <nav className="hidden items-center gap-7 md:flex" aria-label="Main navigation">
+          <nav className="hidden items-center justify-self-center gap-7 md:flex" aria-label="Main navigation">
             {navItems.map((item) => (
               <a
                 key={item.href}
@@ -386,7 +386,9 @@ export function Home() {
                 {item.label}
               </a>
             ))}
+          </nav>
 
+          <div className="hidden items-center justify-self-end gap-4 md:flex">
             <button
               type="button"
               onClick={toggleTheme}
@@ -404,7 +406,7 @@ export function Home() {
             >
               View Sample Report
             </button>
-          </nav>
+          </div>
 
           <div className="flex items-center gap-3 md:hidden">
             <button

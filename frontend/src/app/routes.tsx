@@ -3,10 +3,9 @@ import { createBrowserRouter, Link } from 'react-router'
 
 const Home = lazy(() => import('./Home').then((m) => ({ default: m.Home })))
 const Explore = lazy(() => import('./Explore').then((m) => ({ default: m.Explore })))
-const InfoPage = lazy(() => import('./InfoPage').then((m) => ({ default: m.InfoPage })))
 const PriorityZones = lazy(() => import('./PriorityZones').then((m) => ({ default: m.PriorityZones })))
 const Organization = lazy(() => import('./Organization').then((m) => ({ default: m.Organization })))
-const Compare = lazy(() => import('./Compare').then((m) => ({ default: m.Compare })))
+const NgoFieldSubmit = lazy(() => import('./NgoFieldSubmit').then((m) => ({ default: m.NgoFieldSubmit })))
 
 function RouteFallback() {
   return (
@@ -66,12 +65,8 @@ export const router = createBrowserRouter([
     element: withSuspense(<Organization />),
   },
   {
-    path: '/compare',
-    element: withSuspense(<Compare />),
-  },
-  {
-    path: '/method',
-    element: withSuspense(<InfoPage />),
+    path: '/ngo-submit/:token',
+    element: withSuspense(<NgoFieldSubmit />),
   },
   {
     path: '*',

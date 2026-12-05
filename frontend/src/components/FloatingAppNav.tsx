@@ -1,10 +1,8 @@
 import type { ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import {
-  BookOpen,
   Building2,
   Compass,
-  GitCompareArrows,
   Home,
   Moon,
   Sun,
@@ -12,7 +10,7 @@ import {
 } from 'lucide-react'
 
 export interface AppNavItem {
-  id: 'overview' | 'explore' | 'plantation' | 'organization' | 'compare' | 'method'
+  id: 'overview' | 'explore' | 'plantation' | 'organization'
   label: string
   mobileLabel: string
   to: string
@@ -32,8 +30,6 @@ export function buildAppNavItems(querySuffix = ''): AppNavItem[] {
       icon: Trees,
     },
     { id: 'organization', label: 'Organization', mobileLabel: 'Org', to: `/organization${suffix}`, icon: Building2 },
-    { id: 'compare', label: 'Compare', mobileLabel: 'Compare', to: `/compare${suffix}`, icon: GitCompareArrows },
-    { id: 'method', label: 'Method', mobileLabel: 'Method', to: '/method', icon: BookOpen },
   ]
 }
 
@@ -44,8 +40,6 @@ export function isNavItemActive(item: AppNavItem, pathname: string): boolean {
     return pathname.startsWith('/priority-zones') || pathname.startsWith('/plantation-zone')
   }
   if (item.id === 'organization') return pathname.startsWith('/organization')
-  if (item.id === 'compare') return pathname.startsWith('/compare')
-  if (item.id === 'method') return pathname.startsWith('/method')
   return false
 }
 
@@ -58,7 +52,7 @@ export function FloatingBottomDock({ querySuffix = '' }: { querySuffix?: string 
       aria-label="Mobile app navigation"
       className="pointer-events-none fixed inset-x-0 bottom-0 z-50 px-2.5 pb-[max(0.65rem,env(safe-area-inset-bottom))] md:hidden print:hidden"
     >
-      <div className="glass-panel pointer-events-auto mx-auto grid max-w-md grid-cols-6 gap-1 rounded-[22px] p-1.5 shadow-2xl">
+      <div className="glass-panel pointer-events-auto mx-auto grid w-full max-w-[min(24rem,calc(100vw-1rem))] grid-cols-4 gap-1 rounded-[24px] p-1.5 shadow-2xl">
         {items.map((item) => {
           const Icon = item.icon
           const active = isNavItemActive(item, pathname)

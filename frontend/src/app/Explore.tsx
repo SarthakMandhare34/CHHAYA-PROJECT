@@ -63,7 +63,7 @@ import {
   fetchLocalUnits,
   fetchPointWeather,
   fetchTileMetrics,
-  reverseGeocode,
+  reverseGeocodeDetails,
   searchLocations,
   type AnalyzeAreaResponse,
   type CityTrendResponse,
@@ -76,6 +76,7 @@ import {
   type SearchLocationResult,
   type TileMetricsResponse,
 } from '../services/chhayaApi'
+import { detectCurrentPosition } from '../utils/geolocation'
 
 type PanelTab = 'overview' | 'hotspots' | 'priority' | 'trend'
 
@@ -240,6 +241,7 @@ export function Explore() {
   const [searching, setSearching] = useState(false)
   const [locating, setLocating] = useState(false)
   const [locateNotice, setLocateNotice] = useState<string | null>(null)
+  const [resolvedAddress, setResolvedAddress] = useState<string | null>(null)
 
   // Live weather on click
   const [clickedWeather, setClickedWeather] = useState<{
@@ -334,6 +336,7 @@ export function Explore() {
       setSelectedUnit(null)
       setClickedWeather(null)
       setLocateNotice(null)
+      setResolvedAddress(null)
       setSearchOpen(false)
 
       // Fetch live Open-Meteo air temp / humidity / AQI for the selected pin (guarded against stale responses)
@@ -347,9 +350,12 @@ export function Explore() {
 
       if (!options?.name && !options?.skipReverseGeocode) {
         setSearchQuery(`${roundedLat.toFixed(4)}, ${roundedLng.toFixed(4)}`)
-        reverseGeocode(roundedLat, roundedLng, revCtrl.signal)
-          .then((resolved) => {
-            if (!resolved || seq !== focusSeqRef.current || revCtrl.signal.aborted) return
+        reverseGeocodeDetails(roundedLat, roundedLng, revCtrl.signal)
+          .then((details) => {
+            if (seq !== focusSeqRef.current || revCtrl.signal.aborted) return
+            if (details.display_name) setResolvedAddress(details.display_name)
+            const resolved = details.name || details.display_name?.split(',')[0]?.trim() || null
+            if (!resolved) return
             setSearchQuery(resolved)
             setFocus((curr) => {
               if (!curr || curr.lat !== roundedLat || curr.lng !== roundedLng || curr.name) return curr
@@ -370,57 +376,31 @@ export function Explore() {
       setSearchResults([])
       setSearchOpen(false)
       applyFocusLocation(item.lat, item.lon, { name: item.name, skipReverseGeocode: true, source: 'manual' })
+      setResolvedAddress(item.display_name || null)
     },
     [applyFocusLocation],
   )
 
-  const handleUseMyLocation = useCallback(() => {
-    if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      setLocationStatus('unavailable')
-      setLocateNotice('Location is unavailable in this browser.')
-      return
-    }
+  const handleUseMyLocation = useCallback(async () => {
     setLocating(true)
     setLocationStatus('detecting')
     setLocateNotice(null)
 
-    const onSuccess = (pos: GeolocationPosition) => {
-      setLocating(false)
-      applyFocusLocation(pos.coords.latitude, pos.coords.longitude, { name: null, source: 'gps' })
-      if (pos.coords.accuracy > 1000) {
-        setLocateNotice(
-          `Detected approximate network location (±${Math.round(pos.coords.accuracy)} m). Drag the pin or search for street-level precision.`,
-        )
-      }
+    const outcome = await detectCurrentPosition()
+    setLocating(false)
+
+    if (!outcome.ok) {
+      setLocationStatus(outcome.code === 'permission_denied' ? 'permission_denied' : 'unavailable')
+      setLocateNotice(outcome.message)
+      return
     }
 
-    const onFinalError = (err: GeolocationPositionError) => {
-      setLocating(false)
-      if (err.code === 1) {
-        setLocationStatus('permission_denied')
-        setLocateNotice('Location permission denied. Allow location in browser settings or search instead.')
-      } else {
-        setLocationStatus('unavailable')
-        setLocateNotice('Unable to determine your location (browser geolocation unavailable). Search or click the map instead.')
-      }
+    applyFocusLocation(outcome.lat, outcome.lng, { name: null, source: 'gps' })
+    if (outcome.accuracy > 1000) {
+      setLocateNotice(
+        `Detected approximate network location (±${Math.round(outcome.accuracy)} m). Drag the pin or search for street-level precision.`,
+      )
     }
-
-    navigator.geolocation.getCurrentPosition(
-      onSuccess,
-      (err) => {
-        if (err.code === 1) {
-          onFinalError(err)
-          return
-        }
-        // Desktop/Brave fallback: retry fresh (maximumAge: 0) without strict GPS hardware requirement
-        navigator.geolocation.getCurrentPosition(
-          onSuccess,
-          onFinalError,
-          { enableHighAccuracy: false, timeout: 8000, maximumAge: 0 },
-        )
-      },
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 },
-    )
   }, [applyFocusLocation])
 
   // Auto-detect browser location once on initial visit if no URL or saved location exists
@@ -882,6 +862,11 @@ export function Explore() {
               <h2 className="font-display mt-0.5 truncate text-[19px] font-semibold text-[var(--ink)]">
                 {focus.name || `${focus.lat.toFixed(4)}, ${focus.lng.toFixed(4)}`}
               </h2>
+              {resolvedAddress && (
+                <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-[var(--ink-2)]">
+                  {resolvedAddress}
+                </p>
+              )}
               {localSummary?.suburb_name && (
                 <p className="text-[11px] font-medium text-[var(--ink-2)]">
                   Area: {localSummary.suburb_name}
@@ -1832,6 +1817,8 @@ export function Explore() {
               <LocateFixed size={14} />
               <span>{locating ? 'Locating...' : 'Use my location'}</span>
             </NeoButton>
+
+            {locateNotice && <div className="text-[11px] text-[var(--heat)]">{locateNotice}</div>}
 
             <SegmentedControl
               ariaLabel="Analysis radius in kilometers"

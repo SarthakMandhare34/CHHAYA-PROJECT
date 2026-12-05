@@ -92,6 +92,17 @@ def health(db: Session = Depends(get_db)):
     }
 
 
+@router.get("/reverse-geocode")
+async def api_reverse_geocode(
+    lat: float = Query(..., ge=-90.0, le=90.0),
+    lng: float = Query(..., ge=-180.0, le=180.0),
+):
+    result = await reverse_geocode(lat, lng)
+    if not result:
+        return {"name": None, "display_name": None, "lat": lat, "lng": lng, "provider": None}
+    return result
+
+
 @router.get("/cities", response_model=CitiesResponse)
 def list_cities(response: Response, db: Session = Depends(get_db)):
     cities = db.query(City).order_by(City.name).all()

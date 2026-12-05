@@ -114,24 +114,106 @@ export async function searchLocations(
   }
 }
 
-export async function reverseGeocode(lat: number, lon: number, signal?: AbortSignal): Promise<string | null> {
+export interface ReverseGeocodeResult {
+  name: string | null
+  display_name: string | null
+}
+
+export async function reverseGeocodeDetails(
+  lat: number,
+  lon: number,
+  signal?: AbortSignal,
+): Promise<ReverseGeocodeResult> {
+  // 1. Prefer backend reverse-geocode (server-side Nominatim with compliant User-Agent + Photon fallback)
   try {
     const res = await fetch(
-      `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json&zoom=14`,
+      `${API_BASE}/api/v1/reverse-geocode?lat=${lat.toFixed(5)}&lng=${lon.toFixed(5)}`,
       { signal },
     )
-    if (!res.ok) return null
-    const data = (await res.json()) as {
-      address?: { suburb?: string; neighbourhood?: string; road?: string; city_district?: string; city?: string; town?: string; state?: string }
-      display_name?: string
+    if (res.ok) {
+      const data = (await res.json()) as { name?: string | null; display_name?: string | null }
+      if (data.name || data.display_name) {
+        return {
+          name: data.name ?? data.display_name?.split(',')[0]?.trim() ?? null,
+          display_name: data.display_name ?? null,
+        }
+      }
     }
-    const addr = data.address
-    if (!addr) return data.display_name?.split(',')[0] ?? null
-    return addr.suburb || addr.neighbourhood || addr.road || addr.city_district || addr.city || addr.town || addr.state || null
   } catch (err) {
     if ((err as Error).name === 'AbortError') throw err
-    return null
   }
+
+  // 2. Direct Nominatim fallback
+  try {
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json&zoom=16&addressdetails=1&accept-language=en`,
+      { signal },
+    )
+    if (res.ok) {
+      const data = (await res.json()) as {
+        address?: {
+          suburb?: string
+          neighbourhood?: string
+          road?: string
+          city_district?: string
+          city?: string
+          town?: string
+          village?: string
+          state?: string
+        }
+        display_name?: string
+      }
+      const addr = data.address
+      const shortName = addr
+        ? addr.suburb ||
+          addr.neighbourhood ||
+          addr.road ||
+          addr.city_district ||
+          addr.city ||
+          addr.town ||
+          addr.village ||
+          addr.state ||
+          null
+        : data.display_name?.split(',')[0]?.trim() ?? null
+      if (shortName || data.display_name) {
+        return {
+          name: shortName,
+          display_name: data.display_name ?? null,
+        }
+      }
+    }
+  } catch (err) {
+    if ((err as Error).name === 'AbortError') throw err
+  }
+
+  // 3. Photon (OSM) fallback
+  try {
+    const res = await fetch(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}`, { signal })
+    if (res.ok) {
+      const data = (await res.json()) as {
+        features?: Array<{
+          properties?: { name?: string; street?: string; district?: string; city?: string; state?: string; country?: string }
+        }>
+      }
+      const props = data.features?.[0]?.properties
+      if (props) {
+        const parts = [props.name || props.street, props.district, props.city, props.state, props.country].filter(Boolean)
+        return {
+          name: props.district || props.name || props.city || props.street || null,
+          display_name: parts.length ? parts.join(', ') : null,
+        }
+      }
+    }
+  } catch (err) {
+    if ((err as Error).name === 'AbortError') throw err
+  }
+
+  return { name: null, display_name: null }
+}
+
+export async function reverseGeocode(lat: number, lon: number, signal?: AbortSignal): Promise<string | null> {
+  const details = await reverseGeocodeDetails(lat, lon, signal)
+  return details.name
 }
 
 export interface LocalSummaryData {

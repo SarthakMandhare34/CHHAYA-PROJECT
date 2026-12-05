@@ -102,42 +102,54 @@ class NominatimGeocoder:
     _REVERSE_CACHE: dict[str, dict[str, Any] | None] = {}
 
     async def reverse(self, lat: float, lng: float) -> dict[str, Any] | None:
-        rkey = f"{round(lat, 3)}:{round(lng, 3)}"
-        if rkey in self._REVERSE_CACHE:
+        rkey = f"{round(lat, 4)}:{round(lng, 4)}"
+        if rkey in self._REVERSE_CACHE and self._REVERSE_CACHE[rkey] is not None:
             return self._REVERSE_CACHE[rkey]
         settings = get_settings()
         await _throttle_nominatim()
         try:
-            async with httpx.AsyncClient(timeout=2.0, trust_env=False) as client:
+            async with httpx.AsyncClient(timeout=5.0, trust_env=False) as client:
                 resp = await client.get(
                     "https://nominatim.openstreetmap.org/reverse",
-                    params={"lat": lat, "lon": lng, "format": "json", "zoom": 14, "addressdetails": 1},
+                    params={
+                        "lat": lat,
+                        "lon": lng,
+                        "format": "json",
+                        "zoom": 16,
+                        "addressdetails": 1,
+                        "accept-language": "en",
+                    },
                     headers={"User-Agent": settings.nominatim_user_agent},
                 )
                 if resp.status_code == 404:
-                    self._REVERSE_CACHE[rkey] = None
                     return None
                 resp.raise_for_status()
                 item = resp.json()
         except Exception:
-            # Non-blocking: cache negative/timeout result briefly so repeat requests don't stall
-            self._REVERSE_CACHE[rkey] = None
+            # Do not permanently cache transient failures
             return None
         display = item.get("display_name", "")
-        return {
+        result = {
             "name": _short_name(item.get("address"), display),
             "display_name": display,
             "lon": lng,
             "lat": lat,
             "provider": "nominatim",
         }
+        self._REVERSE_CACHE[rkey] = result
+        return result
 
 
 class PhotonGeocoder:
     async def search(self, query: str) -> list[dict[str, Any]]:
+        settings = get_settings()
         try:
-            async with httpx.AsyncClient(timeout=10.0) as client:
-                resp = await client.get("https://photon.komoot.io/api/", params={"q": query, "limit": 5})
+            async with httpx.AsyncClient(timeout=10.0, trust_env=False) as client:
+                resp = await client.get(
+                    "https://photon.komoot.io/api/",
+                    params={"q": query, "limit": 5},
+                    headers={"User-Agent": settings.nominatim_user_agent},
+                )
                 resp.raise_for_status()
                 feats = resp.json().get("features", [])
         except Exception as exc:
@@ -158,11 +170,13 @@ class PhotonGeocoder:
         return results
 
     async def reverse(self, lat: float, lng: float) -> dict[str, Any] | None:
+        settings = get_settings()
         try:
-            async with httpx.AsyncClient(timeout=10.0) as client:
+            async with httpx.AsyncClient(timeout=8.0, trust_env=False) as client:
                 resp = await client.get(
                     "https://photon.komoot.io/reverse",
                     params={"lat": lat, "lon": lng},
+                    headers={"User-Agent": settings.nominatim_user_agent},
                 )
                 resp.raise_for_status()
                 feats = resp.json().get("features", [])
@@ -171,9 +185,11 @@ class PhotonGeocoder:
         if not feats:
             return None
         props = feats[0].get("properties", {})
+        parts = [props.get("name") or props.get("street"), props.get("district"), props.get("city"), props.get("state")]
+        display = ", ".join(str(p) for p in parts if p)
         return {
-            "name": props.get("name") or props.get("city") or "Unknown",
-            "display_name": props.get("city") or props.get("name") or "",
+            "name": props.get("district") or props.get("name") or props.get("city") or "Unknown",
+            "display_name": display,
             "lon": lng,
             "lat": lat,
             "provider": "photon",
@@ -199,10 +215,15 @@ async def geocode_query(q: str) -> list[dict[str, Any]]:
 
 
 async def reverse_geocode(lat: float, lng: float) -> dict[str, Any] | None:
-    _, _, key = snap_latlng(lat, lng)
+    key = f"{round(lat, 4)}:{round(lng, 4)}"
     if key in _reverse_cache:
         return _reverse_cache[key]
     result = await get_geocoder().reverse(lat, lng)
+    if result is None:
+        try:
+            result = await PhotonGeocoder().reverse(lat, lng)
+        except Exception:
+            result = None
     if result is not None:
         _reverse_cache[key] = result
     return result

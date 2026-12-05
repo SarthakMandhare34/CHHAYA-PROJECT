@@ -28,6 +28,7 @@ import {
   fetchLocalPriorityGeoJSON,
   fetchLocalPriorityZones,
   fetchLocalSummary,
+  reverseGeocodeDetails,
   searchLocations,
   type LocalPriorityZonesData,
   type LocalSummaryData,
@@ -35,6 +36,7 @@ import {
   type PriorityZoneGeoJSON,
   type SearchLocationResult,
 } from '../services/chhayaApi'
+import { detectCurrentPosition } from '../utils/geolocation'
 import PriorityZonesMap from '../components/explore/PriorityZonesMap'
 import { VerifySourcesCard } from '../components/explore/VerifySourcesCard'
 
@@ -109,6 +111,7 @@ export function PriorityZones() {
   const [searchResults, setSearchResults] = useState<SearchLocationResult[]>([])
   const [searchOpen, setSearchOpen] = useState(false)
   const [locating, setLocating] = useState(false)
+  const [locateNotice, setLocateNotice] = useState<string | null>(null)
 
   useEffect(() => {
     setQuery(placeName)
@@ -137,19 +140,29 @@ export function PriorityZones() {
     }
   }, [query, placeName])
 
-  const handleUseLocation = () => {
-    if (!navigator.geolocation) return
+  const handleUseLocation = async () => {
     setLocating(true)
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLocating(false)
-        setLat(pos.coords.latitude)
-        setLng(pos.coords.longitude)
-        setPlaceName('My location')
-      },
-      () => setLocating(false),
-      { enableHighAccuracy: true, timeout: 8000 },
-    )
+    setLocateNotice(null)
+    const outcome = await detectCurrentPosition()
+    if (!outcome.ok) {
+      setLocating(false)
+      setLocateNotice(outcome.message)
+      return
+    }
+    const nextLat = Number(outcome.lat.toFixed(4))
+    const nextLng = Number(outcome.lng.toFixed(4))
+    setLat(nextLat)
+    setLng(nextLng)
+    setPlaceName(`${nextLat.toFixed(4)}, ${nextLng.toFixed(4)}`)
+    try {
+      const details = await reverseGeocodeDetails(nextLat, nextLng)
+      const label = details.name || details.display_name?.split(',')[0]?.trim()
+      if (label) setPlaceName(label)
+    } catch {
+      // Keep coordinate label if reverse geocode fails
+    } finally {
+      setLocating(false)
+    }
   }
 
   // Real data fetching (priority list + geojson polygons + summary context)
@@ -471,6 +484,7 @@ export function PriorityZones() {
           </div>
 
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+            {locateNotice && <span className="mr-2 text-[var(--heat)]">{locateNotice}</span>}
             <span className="text-[var(--ink-2)]">Quick cities:</span>
             {PRESET_CITIES.map((city) => {
               const active = Math.abs(city.lat - lat) < 0.005 && Math.abs(city.lng - lng) < 0.005

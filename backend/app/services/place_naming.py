@@ -26,6 +26,18 @@ CACHE_TTL_DAYS = 7
 
 _cache_lock = threading.Lock()
 _mem_cache: dict[str, dict[str, Any]] = {}
+_inflight_locks: dict[str, threading.Lock] = {}
+_mirror_cooldowns: dict[str, float] = {}
+MIRROR_COOLDOWN_SEC = 60.0
+
+
+def _get_inflight_lock(cache_key: str) -> threading.Lock:
+    with _cache_lock:
+        lock = _inflight_locks.get(cache_key)
+        if lock is None:
+            lock = threading.Lock()
+            _inflight_locks[cache_key] = lock
+        return lock
 
 
 def _cache_key(lat: float, lng: float, radius_km: float, lang: str = "en") -> str:
@@ -43,12 +55,13 @@ def _cache_path(cache_key: str) -> Path:
     return CACHE_DIR / f"{safe_key}.json"
 
 
-def _load_cache(cache_key: str) -> dict[str, Any] | None:
-    """Load from memory or disk cache if not expired."""
+def _load_cache(cache_key: str, allow_stale: bool = False) -> dict[str, Any] | None:
+    """Load from memory or disk cache if not expired (or stale up to 30d as fallback)."""
+    max_age = (30 * 86400) if allow_stale else (CACHE_TTL_DAYS * 86400)
     with _cache_lock:
         if cache_key in _mem_cache:
             entry = _mem_cache[cache_key]
-            if time.time() - entry.get("cached_at", 0) < CACHE_TTL_DAYS * 86400:
+            if time.time() - entry.get("cached_at", 0) < max_age:
                 return entry
 
     path = _cache_path(cache_key)
@@ -57,7 +70,7 @@ def _load_cache(cache_key: str) -> dict[str, Any] | None:
 
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-        if time.time() - data.get("cached_at", 0) < CACHE_TTL_DAYS * 86400:
+        if time.time() - data.get("cached_at", 0) < max_age:
             with _cache_lock:
                 _mem_cache[cache_key] = data
             return data
@@ -107,8 +120,14 @@ out skel qt;
 
     t0 = time.perf_counter()
     last_error = None
+    now = time.time()
+    active_urls = [u for u in OVERPASS_URLS if _mirror_cooldowns.get(u, 0.0) <= now]
+    if not active_urls:
+        return {"success": False, "elapsed_ms": 0.0, "error": "All Overpass mirrors in cooldown"}
 
-    for url in OVERPASS_URLS:
+    for attempt_idx, url in enumerate(active_urls):
+        if attempt_idx > 0:
+            time.sleep(0.4 * (2 ** (attempt_idx - 1)))
         try:
             with httpx.Client(timeout=OVERPASS_TIMEOUT + 1.5, trust_env=False) as client:
                 resp = client.post(
@@ -116,25 +135,32 @@ out skel qt;
                     data={"data": query},
                     headers={
                         "Content-Type": "application/x-www-form-urlencoded",
-                        "User-Agent": "CHHAYA/1.0 (+https://github.com/yourusername/chhaya)",
-                    }
+                        "User-Agent": "CHHAYA/1.0 (+https://github.com/SarthakMandhare34/CHHAYA-PROJECT)",
+                    },
                 )
                 elapsed_ms = round((time.perf_counter() - t0) * 1000, 1)
 
                 if resp.status_code != 200:
-                    logger.warning("Overpass %s returned %d, trying next mirror", url, resp.status_code)
+                    logger.warning("Overpass %s returned %d, cooling down & trying next mirror", url, resp.status_code)
+                    if resp.status_code in (429, 502, 503, 504):
+                        _mirror_cooldowns[url] = time.time() + MIRROR_COOLDOWN_SEC
                     last_error = f"HTTP {resp.status_code}"
                     continue
 
                 # Detect HTML error pages (rate limit, Cloudflare, nginx errors)
-                content_type = resp.headers.get("content-type", "")
+                content_type = resp.headers.get("content-type", "").lower()
                 if "html" in content_type or resp.text.strip().startswith("<"):
-                    logger.warning("Overpass %s returned HTML (not JSON), trying next mirror: %s", url, resp.text[:100])
+                    logger.warning("Overpass %s returned HTML (not JSON), cooling down & trying next mirror", url)
+                    _mirror_cooldowns[url] = time.time() + MIRROR_COOLDOWN_SEC
                     last_error = "HTML response (rate limited or error)"
                     continue
 
                 result = resp.json()
-                elements = result.get("elements", [])
+                if not isinstance(result, dict) or not isinstance(result.get("elements"), list):
+                    logger.warning("Overpass %s returned invalid JSON schema, trying next mirror", url)
+                    last_error = "Invalid Overpass JSON schema"
+                    continue
+                elements = result["elements"]
 
                 # Parse into structured data
                 places: list[dict] = []  # nodes with place=*
@@ -382,15 +408,28 @@ def enrich_units_with_names(
         overpass_data = cached
         logger.info("Place names cache HIT for %s", cache_key)
     else:
-        logger.info("Place names cache MISS for %s, fetching Overpass...", cache_key)
-        overpass_data = _fetch_overpass_data(focus_lat, focus_lng, radius_km, lang)
-        # Only persist successful responses — don't cache timeouts or errors
-        if overpass_data.get("success"):
-            _save_cache(cache_key, overpass_data)
-        else:
-            logger.warning("Overpass fetch failed (%s), running with fallback names only", overpass_data.get("error"))
-            # Schedule a background retry so the next request gets real names
-            _prewarm_later(focus_lat, focus_lng, radius_km, lang)
+        # Single-flight lock prevents duplicate simultaneous Overpass misses for the same coordinates
+        with _get_inflight_lock(cache_key):
+            cached = _load_cache(cache_key)
+            if cached and cached.get("success"):
+                overpass_data = cached
+                logger.info("Place names cache HIT (after dedup wait) for %s", cache_key)
+            else:
+                logger.info("Place names cache MISS for %s, fetching Overpass...", cache_key)
+                overpass_data = _fetch_overpass_data(focus_lat, focus_lng, radius_km, lang)
+                if overpass_data.get("success"):
+                    _save_cache(cache_key, overpass_data)
+                else:
+                    stale = _load_cache(cache_key, allow_stale=True)
+                    if stale and stale.get("success"):
+                        overpass_data = stale
+                        logger.warning("Using stale place-names cache for %s after Overpass failure", cache_key)
+                    else:
+                        logger.warning(
+                            "Overpass fetch failed (%s), running with fallback names only",
+                            overpass_data.get("error"),
+                        )
+                        _prewarm_later(focus_lat, focus_lng, radius_km, lang)
 
     # Enrich each feature
     for feat in units_geojson.get("features", []):

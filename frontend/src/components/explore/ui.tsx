@@ -461,8 +461,8 @@ interface BottomSheetProps {
 export function BottomSheet({ expanded, onToggle, children }: BottomSheetProps) {
   return (
     <div
-      className={`explore-panel fixed inset-x-2 bottom-2 z-30 transition-all duration-300 md:hidden ${
-        expanded ? 'max-h-[78vh] overflow-y-auto' : 'max-h-[260px] overflow-hidden'
+      className={`explore-panel fixed inset-x-2.5 bottom-[82px] z-30 transition-all duration-300 lg:hidden ${
+        expanded ? 'max-h-[calc(78vh-82px)] overflow-y-auto' : 'max-h-[195px] overflow-hidden'
       }`}
     >
       <button

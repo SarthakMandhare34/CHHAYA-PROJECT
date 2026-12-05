@@ -73,6 +73,7 @@ interface ExploreMapProps {
   rasterFetching?: boolean
   loadingData?: boolean
   onLocateUser?: (coords: [number, number]) => void
+  onRequestLocate?: () => void
   onLocateError?: (message: string) => void
   drawMode?: DrawMode
   onDrawnGeometry?: (geometry: GeoJsonPolygon) => void
@@ -130,6 +131,7 @@ export default function ExploreMap({
   rasterFetching = false,
   loadingData = false,
   onLocateUser,
+  onRequestLocate,
   onLocateError,
   drawMode = 'none',
   onDrawnGeometry,
@@ -146,6 +148,7 @@ export default function ExploreMap({
   const containerRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
   const markerRef = useRef<maplibregl.Marker | null>(null)
+  const lastFittedKeyRef = useRef<string | null>(null)
   const hotspotMarkersRef = useRef<maplibregl.Marker[]>([])
   const popupRef = useRef<maplibregl.Popup | null>(null)
   const cardHoveredRef = useRef(false)
@@ -755,6 +758,7 @@ export default function ExploreMap({
     }
 
     if (!focus) {
+      lastFittedKeyRef.current = null
       if (markerRef.current) {
         markerRef.current.remove()
         markerRef.current = null
@@ -774,28 +778,27 @@ export default function ExploreMap({
       markerRef.current.setLngLat(center)
     }
 
-    const bounds = new maplibregl.LngLatBounds()
-    if (circle && circle.coordinates[0]?.length) {
-      circle.coordinates[0].forEach(([lng, lat]) => bounds.extend([lng, lat]))
-    } else if (units.length > 0) {
-      units.forEach((u) => {
-        u.geometry.coordinates[0]?.forEach(([lng, lat]) => bounds.extend([lng, lat]))
-      })
-    } else {
-      const dlat = focus.radiusKm / 111.32
-      const dlng = focus.radiusKm / (111.32 * Math.max(0.2, Math.cos((focus.lat * Math.PI) / 180)))
-      bounds.extend([focus.lng - dlng, focus.lat - dlat])
-      bounds.extend([focus.lng + dlng, focus.lat + dlat])
+    // Only fitBounds when the authoritative (lat, lng, radiusKm) changes — never jump when units/circle/name arrive
+    const fitKey = `${focus.lat.toFixed(4)},${focus.lng.toFixed(4)},${focus.radiusKm}`
+    if (lastFittedKeyRef.current === fitKey) {
+      return
     }
+    lastFittedKeyRef.current = fitKey
+
+    const bounds = new maplibregl.LngLatBounds()
+    const dlat = focus.radiusKm / 111.32
+    const dlng = focus.radiusKm / (111.32 * Math.max(0.2, Math.cos((focus.lat * Math.PI) / 180)))
+    bounds.extend([focus.lng - dlng, focus.lat - dlat])
+    bounds.extend([focus.lng + dlng, focus.lat + dlat])
 
     const isDesktop = window.innerWidth >= 1024
     map.fitBounds(bounds, {
       padding: isDesktop
         ? { top: 90, bottom: 56, left: 390, right: 390 }
         : { top: 90, bottom: 250, left: 28, right: 28 },
-      duration: 850,
+      duration: 750,
     })
-  }, [focus, circle, ring, units, mapReady])
+  }, [focus?.lat, focus?.lng, focus?.radiusKm, circle, ring, mapReady])
 
   // Pulse radar ring under the center pin while satellite layers or area metrics load
   useEffect(() => {
@@ -1909,20 +1912,22 @@ export default function ExploreMap({
           aria-label="Use my location"
           title="Use my current location"
           onClick={() => {
+            if (onRequestLocate) {
+              onRequestLocate()
+              return
+            }
             if (!navigator.geolocation) {
               onLocateError?.('Geolocation is not supported by this browser.')
               return
             }
             navigator.geolocation.getCurrentPosition(
               (pos) => {
-                const coords: [number, number] = [pos.coords.longitude, pos.coords.latitude]
-                onLocateUser?.(coords)
-                mapRef.current?.flyTo({ center: coords, zoom: 13, duration: 900 })
+                onLocateUser?.([pos.coords.longitude, pos.coords.latitude])
               },
               (err) => {
                 onLocateError?.(err.message || 'Unable to access your current location.')
               },
-              { enableHighAccuracy: true, timeout: 8000 },
+              { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 },
             )
           }}
         >
@@ -1945,20 +1950,22 @@ export default function ExploreMap({
           aria-label="Use my location"
           title="Use my current location"
           onClick={() => {
+            if (onRequestLocate) {
+              onRequestLocate()
+              return
+            }
             if (!navigator.geolocation) {
               onLocateError?.('Geolocation is not supported by this browser.')
               return
             }
             navigator.geolocation.getCurrentPosition(
               (pos) => {
-                const coords: [number, number] = [pos.coords.longitude, pos.coords.latitude]
-                onLocateUser?.(coords)
-                mapRef.current?.flyTo({ center: coords, zoom: 13, duration: 900 })
+                onLocateUser?.([pos.coords.longitude, pos.coords.latitude])
               },
               (err) => {
                 onLocateError?.(err.message || 'Unable to access your current location.')
               },
-              { enableHighAccuracy: true, timeout: 8000 },
+              { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 },
             )
           }}
         >

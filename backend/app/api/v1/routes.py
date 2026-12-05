@@ -81,8 +81,15 @@ def _set_cache_headers(response: Response, key_data: str, max_age: int = 300) ->
 
 @router.get("/health")
 def health(db: Session = Depends(get_db)):
+    from app.pipeline.gee_client import get_ee_status
+
     city_count = db.query(City).count()
-    return {"status": "ok", "cities": city_count, "timestamp": datetime.now(timezone.utc).isoformat()}
+    return {
+        "status": "ok",
+        "cities": city_count,
+        "gee": get_ee_status(),
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
 
 
 @router.get("/cities", response_model=CitiesResponse)

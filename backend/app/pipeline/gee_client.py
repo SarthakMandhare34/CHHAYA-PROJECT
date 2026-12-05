@@ -1,4 +1,6 @@
 import logging
+from pathlib import Path
+import threading
 import time
 from typing import Any
 
@@ -7,26 +9,104 @@ import ee
 from app.config import get_settings
 
 logger = logging.getLogger(__name__)
+_EE_INIT_LOCK = threading.Lock()
+_EE_INITIALIZED = False
+_EE_LAST_ERROR: str | None = None
+_EE_COOLDOWN_UNTIL = 0.0
+
+_PERMANENT_GEE_ERROR_MARKERS = (
+    "403",
+    "permission_denied",
+    "permission denied",
+    "not signed up for earth engine",
+    "project is not registered",
+    "has not been used in project",
+    "api has not been enabled",
+    "not initialized",
+    "invalid",
+)
+
+
+def _user_credentials_path() -> Path:
+    return Path.home() / ".config" / "earthengine" / "credentials"
+
+
+def get_ee_status() -> dict[str, Any]:
+    """Return non-sensitive Google Earth Engine configuration and initialization diagnostics."""
+    settings = get_settings()
+    using_sa = bool(settings.gee_service_account.strip() and settings.gee_key_file.strip())
+    auth_mode = "service_account" if using_sa else "user_credentials"
+    creds_present = (
+        Path(settings.gee_key_file.strip()).exists() if using_sa else _user_credentials_path().exists()
+    )
+    return {
+        "configured_project": settings.gee_project.strip() or None,
+        "auth_mode": auth_mode,
+        "credentials_present": creds_present,
+        "initialized": _EE_INITIALIZED,
+        "error": _EE_LAST_ERROR,
+    }
 
 
 def init_ee() -> None:
-    """Initialize Google Earth Engine using service account or interactive credentials."""
-    settings = get_settings()
-    if settings.gee_service_account and settings.gee_key_file:
-        credentials = ee.ServiceAccountCredentials(settings.gee_service_account, settings.gee_key_file)
-        ee.Initialize(credentials=credentials, project=settings.gee_project or None)
-        logger.info("Initialized Earth Engine with service account.")
-    else:
-        ee.Initialize(project=settings.gee_project or None)
-        logger.info("Initialized Earth Engine with default/interactive credentials.")
+    """Initialize Google Earth Engine once per process using service account or user credentials."""
+    global _EE_INITIALIZED, _EE_LAST_ERROR, _EE_COOLDOWN_UNTIL
+    if _EE_INITIALIZED:
+        return
+    with _EE_INIT_LOCK:
+        if _EE_INITIALIZED:
+            return
+        if _EE_LAST_ERROR and time.time() < _EE_COOLDOWN_UNTIL:
+            raise RuntimeError(_EE_LAST_ERROR)
+        settings = get_settings()
+        project_id = settings.gee_project.strip() or None
+        using_sa = bool(settings.gee_service_account.strip() and settings.gee_key_file.strip())
+        auth_mode = "service_account" if using_sa else "user_credentials"
+
+        if not using_sa and not _user_credentials_path().exists():
+            _EE_LAST_ERROR = (
+                "No Earth Engine credentials found (~/.config/earthengine/credentials). "
+                "Run `earthengine authenticate` or set GEE_SERVICE_ACCOUNT + GEE_KEY_FILE."
+            )
+            raise RuntimeError(_EE_LAST_ERROR)
+
+        if not project_id:
+            logger.warning(
+                "GEE_PROJECT is not set in backend/.env (auth_mode=%s). "
+                "Earth Engine requests typically fail with 403 PERMISSION_DENIED unless GEE_PROJECT is configured.",
+                auth_mode,
+            )
+
+        try:
+            if using_sa:
+                credentials = ee.ServiceAccountCredentials(
+                    settings.gee_service_account.strip(),
+                    settings.gee_key_file.strip(),
+                )
+                ee.Initialize(credentials=credentials, project=project_id)
+            else:
+                ee.Initialize(project=project_id)
+            _EE_INITIALIZED = True
+            _EE_LAST_ERROR = None
+            logger.info("Earth Engine initialized (auth_mode=%s, project=%s).", auth_mode, project_id or "<default>")
+        except Exception as exc:
+            _EE_LAST_ERROR = (
+                f"{exc}. Verify that GEE_PROJECT={project_id or '<unset>'} is registered for Earth Engine, "
+                "the Earth Engine API (earthengine.googleapis.com) is enabled in Google Cloud Console, "
+                "and the authenticated Google account has Earth Engine access."
+            )
+            _EE_COOLDOWN_UNTIL = time.time() + 60.0
+            logger.error("Earth Engine initialization failed (auth_mode=%s, project=%s): %s", auth_mode, project_id, exc)
+            raise
 
 
-def with_retry(fn, retries: int = 3, base_delay: float = 2.0) -> Any:
+def with_retry(fn, retries: int = 2, base_delay: float = 1.0) -> Any:
     for attempt in range(retries):
         try:
             return fn()
         except Exception as exc:
-            if attempt == retries - 1:
+            msg = str(exc).lower()
+            if attempt == retries - 1 or any(marker in msg for marker in _PERMANENT_GEE_ERROR_MARKERS):
                 raise
             delay = base_delay * (2**attempt)
             logger.warning("GEE call failed (%s), retrying in %.1fs...", exc, delay)
@@ -207,15 +287,22 @@ def build_landsat_anomaly_lst(
         return img.subtract(sc_num).toFloat().set("scene_mean", sc_val).rename("LST_C")
 
     anom_col = lst_col.map(_to_anomaly).filter(ee.Filter.notNull(["scene_mean"]))
-    scene_means = with_retry(lambda: anom_col.aggregate_array("scene_mean").getInfo()) or []
-    valid_means = sorted(float(v) for v in scene_means if v is not None)
-    if not valid_means:
-        return raw_median, raw_median, count, latest_date, None
-
-    mid = len(valid_means) // 2
-    ref_level = valid_means[mid] if len(valid_means) % 2 == 1 else (valid_means[mid - 1] + valid_means[mid]) / 2.0
-    anom_median = anom_col.median().add(ref_level).rename("LST_C")
-    return anom_median, raw_median, count, latest_date, round(ref_level, 2)
+    # Compute the median reference level server-side to avoid an extra blocking .getInfo() round trip.
+    ref_number = ee.Number(
+        ee.Algorithms.If(
+            anom_col.size().gt(0),
+            anom_col.aggregate_array("scene_mean").reduce(ee.Reducer.median()),
+            0,
+        )
+    )
+    anom_median = ee.Image(
+        ee.Algorithms.If(
+            anom_col.size().gt(0),
+            anom_col.median().add(ref_number),
+            raw_median,
+        )
+    ).rename("LST_C")
+    return anom_median, raw_median, count, latest_date, None
 
 
 def build_worldcover_tree_cover(aoi: ee.Geometry) -> ee.Image:

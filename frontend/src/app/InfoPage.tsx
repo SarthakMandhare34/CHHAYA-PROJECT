@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
-import { Moon, Sun } from 'lucide-react'
+import { FloatingAppNav } from '../components/FloatingAppNav'
 
 const PAGE_COPY: Record<string, { title: string; subtitle: string; body: string }> = {
   '/priority-zones': {
@@ -47,63 +47,23 @@ export function InfoPage() {
     } catch {}
   }, [isDark])
 
-  const navLinks = [
-    { to: '/', label: 'Home' },
-    { to: '/explore', label: 'Explore your city' },
-    { to: '/priority-zones', label: 'Priority zones' },
-    { to: '/compare', label: 'Compare' },
-    { to: '/method', label: 'Method & data' },
-  ]
-
   return (
-    <div className="min-h-screen bg-[var(--bg-page)] text-[var(--text-primary)]">
-      <header className="sticky top-0 z-40 flex h-16 items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 lg:grid lg:h-[72px] lg:grid-cols-[1fr_auto_1fr] lg:items-center lg:gap-4 lg:px-6">
-        <Link
-          to="/"
-          className="font-display flex justify-self-start items-center text-[24px] font-extrabold leading-none tracking-[-0.07em] text-[#17282F] dark:text-[#E9F6ED]"
-        >
-          छा<span className="text-[#1E5A41] dark:text-[#C6EF77]">YA</span>
-        </Link>
-
-        <nav className="hidden items-center justify-self-center gap-6 lg:flex" aria-label="Primary">
-          {navLinks.map((item) => {
-            const active = pathname === item.to
-            return (
-              <Link
-                key={item.to}
-                to={item.to}
-                aria-current={active ? 'page' : undefined}
-                className={
-                  active
-                    ? 'border-b-2 border-[#1e5a41] pb-1 text-[14px] font-semibold text-[var(--text-primary)]'
-                    : 'text-[14px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }
-              >
-                {item.label}
-              </Link>
-            )
-          })}
-        </nav>
-
-        <div className="flex items-center justify-self-end gap-2.5">
+    <div className="chhaya-app-bg min-h-screen pb-28 text-[var(--ink)] md:pb-12">
+      <FloatingAppNav
+        isDark={isDark}
+        onToggleTheme={() => setIsDark((v) => !v)}
+        mobileTitle="Method"
+        rightSlot={
           <Link
             to="/explore"
-            className="neu-btn-primary rounded-[14px] px-4 py-2 text-[13px] font-semibold"
+            className="neo-btn hidden items-center rounded-[11px] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--ink)] sm:inline-flex"
           >
             Open Map
           </Link>
-          <button
-            type="button"
-            onClick={() => setIsDark((v) => !v)}
-            aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] border border-[var(--line)] bg-[var(--surface-2)] text-[var(--ink)] transition-colors hover:border-[var(--accent)]/50 hover:text-[var(--accent)]"
-          >
-            {isDark ? <Sun size={15} /> : <Moon size={15} />}
-          </button>
-        </div>
-      </header>
+        }
+      />
 
-      <main className="mx-auto max-w-3xl px-6 py-14">
+      <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
         <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#1e5a41] dark:text-[#c6ef77]">
           CHHAYA PLATFORM
         </p>
@@ -111,7 +71,7 @@ export function InfoPage() {
           {info.title}
         </h1>
         <p className="mt-3 text-[17px] text-[var(--text-secondary)]">{info.subtitle}</p>
-        <div className="mt-8 whitespace-pre-line rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 text-[15px] leading-relaxed text-[var(--text-secondary)]">
+        <div className="glass-panel mt-8 whitespace-pre-line p-6 text-[15px] leading-relaxed text-[var(--text-secondary)]">
           {info.body}
         </div>
       </main>

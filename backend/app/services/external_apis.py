@@ -10,7 +10,7 @@ from app.config import get_settings
 
 settings = get_settings()
 
-_weather_cache: TTLCache = TTLCache(maxsize=256, ttl=900)  # 15 minutes per ~1 km cell
+_weather_cache: TTLCache = TTLCache(maxsize=256, ttl=settings.cache_ttl_weather_sec)
 _power_cache: TTLCache = TTLCache(maxsize=64, ttl=settings.cache_ttl_power_sec)
 _overpass_cache: TTLCache = TTLCache(maxsize=32, ttl=settings.cache_ttl_overpass_sec)
 

@@ -6,11 +6,13 @@ from pydantic import BaseModel, Field
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.config import get_settings
 from app.utils.timing import TimingCollector, start_timing, clear_timing
 from app.services.place_naming import enrich_units_with_names
 
+logger = logging.getLogger(__name__)
 timing_logger = logging.getLogger("app.timing")
 from app.db.session import get_db
 from app.schemas.api import (
@@ -170,18 +172,32 @@ async def local_summary(
     with timer.measure("period_resolve"):
         start, end = resolve_period_dates(period, lat=focus.lat, lng=focus.lng)
     searched_name = name.strip() if name and name.strip() else None
-    rev_name: str | None = None
-    with timer.measure("reverse_geocode"):
+
+    async def _safe_reverse_geocode() -> str | None:
         try:
-            rev_name = await _focus_name(focus.lat, focus.lng, None)
-        except HTTPException:
-            rev_name = None
-    focus_name = searched_name or rev_name
-    suburb_name = rev_name if (searched_name and rev_name and rev_name.lower() != searched_name.lower()) else None
+            return await asyncio.wait_for(_focus_name(focus.lat, focus.lng, None), timeout=2.0)
+        except (HTTPException, asyncio.TimeoutError):
+            return None
+
     with timer.measure("build_units"):
-        units = build_units_geojson(focus, focus_name)
+        units = await run_in_threadpool(build_units_geojson, focus, searched_name)
+
     with timer.measure("compute_stats"):
-        stats = get_local_stage2_stats(focus, period, units)
+        if searched_name:
+            # Run optional suburb lookup concurrently so Nominatim adds 0ms to critical path
+            rev_name, stats = await asyncio.gather(
+                _safe_reverse_geocode(),
+                run_in_threadpool(get_local_stage2_stats, focus, period, units),
+            )
+            focus_name = searched_name
+        else:
+            rev_name = await _safe_reverse_geocode()
+            focus_name = rev_name
+            if focus_name:
+                units = await run_in_threadpool(build_units_geojson, focus, focus_name)
+            stats = await run_in_threadpool(get_local_stage2_stats, focus, period, units)
+
+    suburb_name = rev_name if (searched_name and rev_name and rev_name.lower() != searched_name.lower()) else None
     
     # Add Server-Timing header
     response.headers["Server-Timing"] = timer.to_server_timing_header()
@@ -275,15 +291,45 @@ async def local_units(
     with timer.measure("focus_resolve"):
         focus = _focus_or_400(lat, lng, r)
     start, end = resolve_period_dates(period, lat=focus.lat, lng=focus.lng)
-    with timer.measure("reverse_geocode"):
+    focus_name = name.strip() if name and name.strip() else None
+    if not focus_name:
         try:
-            focus_name = await _focus_name(focus.lat, focus.lng, name)
-        except HTTPException:
-            focus_name = name
+            focus_name = await asyncio.wait_for(_focus_name(focus.lat, focus.lng, None), timeout=2.0)
+        except (HTTPException, asyncio.TimeoutError):
+            focus_name = None
     with timer.measure("build_units"):
-        collection = build_units_geojson(focus, focus_name)
-    with timer.measure("compute_stats"):
-        stats = get_local_stage2_stats(focus, period, collection)
+        collection = await run_in_threadpool(build_units_geojson, focus, focus_name)
+
+    async def _enrich_names():
+        try:
+            return await asyncio.wait_for(
+                run_in_threadpool(
+                    enrich_units_with_names,
+                    units_geojson=collection,
+                    focus_lat=focus.lat,
+                    focus_lng=focus.lng,
+                    focus_name=focus_name or "this area",
+                    radius_km=focus.radius_km,
+                    lang=lang,
+                ),
+                timeout=2.5,
+            )
+        except asyncio.TimeoutError:
+            logger.warning("Place naming timed out after 2.5s; returning geometric H3 names.")
+            return {
+                "geojson": collection,
+                "overpass_success": False,
+                "overpass_elapsed_ms": 2500,
+                "cache_hit": False,
+            }
+
+    with timer.measure("compute_stats_and_naming"):
+        stats, naming_result = await asyncio.gather(
+            run_in_threadpool(get_local_stage2_stats, focus, period, collection),
+            _enrich_names(),
+        )
+
+    collection = naming_result["geojson"]
     unit_stats = stats.get("unit_stats") or {}
     for feat in collection.get("features", []):
         uid = feat.get("properties", {}).get("id")
@@ -298,28 +344,6 @@ async def local_units(
             feat["properties"]["trees_needed"] = unit_stats[uid].get("trees_needed")
             feat["properties"]["plantation_reasoning"] = unit_stats[uid].get("plantation_reasoning")
             feat["properties"]["rank"] = unit_stats[uid].get("rank")
-
-    # Enrich with real place names from Overpass (one request, cached, capped at 4s foreground wait).
-    with timer.measure("place_naming"):
-        loop = asyncio.get_event_loop()
-        try:
-            naming_result = await asyncio.wait_for(
-                loop.run_in_executor(
-                    None,
-                    lambda: enrich_units_with_names(
-                        units_geojson=collection,
-                        focus_lat=focus.lat,
-                        focus_lng=focus.lng,
-                        focus_name=focus_name or "this area",
-                        radius_km=focus.radius_km,
-                        lang=lang,
-                    ),
-                ),
-                timeout=4.0,
-            )
-            collection = naming_result["geojson"]
-        except asyncio.TimeoutError:
-            logger.warning("Place naming timed out after 4s; returning geometric H3 names.")
     collection["meta"] = make_local_meta(
         period,
         period_start=start,

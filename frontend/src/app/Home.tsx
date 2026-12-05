@@ -32,6 +32,7 @@ import {
   X,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import { FloatingBottomDock, buildAppNavItems } from '../components/FloatingAppNav'
 import { HeroEarthBackground } from '../components/HeroEarthBackground'
 
 const primaryFeatures = [
@@ -361,84 +362,92 @@ export function Home() {
 
   return (
     <div className="min-h-screen bg-[#FAFBFD] text-[#17282F] transition-colors duration-300 dark:bg-[#17282F] dark:text-[#E9F6ED]">
-      <header className="fixed inset-x-0 top-0 z-50 border-b border-[#17282F]/10 bg-[#FAFBFD]/90 backdrop-blur-md dark:border-[#BBF8D6]/12 dark:bg-[#17282F]/90">
-        <div
-          className="absolute bottom-0 left-0 h-0.5 bg-[#1E5A41] transition-[width] duration-150 dark:bg-[#C6EF77]"
-          style={{ width: `${scrollProgress}%` }}
-          aria-hidden="true"
-        />
-        <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between px-5 sm:px-8 lg:px-12 md:grid md:grid-cols-[1fr_auto_1fr] md:gap-4">
-          <a href="#top" className="justify-self-start text-[1.7rem] leading-none" aria-label="CHHAYA home">
+      <header className="fixed inset-x-0 top-3 z-50 px-3 sm:px-5 lg:px-6">
+        <div className="glass-panel relative mx-auto flex h-[60px] max-w-7xl items-center justify-between gap-2 overflow-hidden rounded-[22px] px-4 sm:px-5 md:grid md:grid-cols-[auto_1fr_auto] md:gap-3 lg:grid-cols-[1fr_auto_1fr]">
+          <div
+            className="absolute bottom-0 left-0 h-0.5 bg-[#1E5A41] transition-[width] duration-150 dark:bg-[#C6EF77]"
+            style={{ width: `${scrollProgress}%` }}
+            aria-hidden="true"
+          />
+          <a href="#top" className="justify-self-start text-[1.5rem] leading-none sm:text-[1.7rem]" aria-label="CHHAYA home">
             <Brand />
           </a>
 
-          <nav className="hidden items-center justify-self-center gap-7 md:flex" aria-label="Main navigation">
-            {navItems.map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                className={`text-sm font-semibold transition-colors ${
-                  activeSection === item.href
-                    ? 'text-[#1E5A41] dark:text-[#C6EF77]'
-                    : 'text-[#344C44] hover:text-[#1E5A41] dark:text-[#C7DFD2] dark:hover:text-[#C6EF77]'
-                }`}
-              >
-                {item.label}
-              </a>
-            ))}
+          <nav className="no-scrollbar hidden items-center justify-self-center gap-1 overflow-x-auto text-[12.5px] font-medium md:flex lg:gap-1.5 lg:text-[13px]" aria-label="Main navigation">
+            {buildAppNavItems().map((item) => {
+              const active = item.id === 'overview'
+              return (
+                <Link
+                  key={item.id}
+                  to={item.to}
+                  aria-current={active ? 'page' : undefined}
+                  className={`inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-[11px] px-2.5 transition lg:px-3.5 ${
+                    active
+                      ? 'neo-btn-accent font-semibold'
+                      : 'text-[var(--ink-2)] hover:bg-[var(--surface-2)]/75 hover:text-[var(--ink)]'
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              )
+            })}
           </nav>
 
-          <div className="hidden items-center justify-self-end gap-4 md:flex">
+          <div className="hidden items-center justify-self-end gap-2.5 md:flex">
             <button
               type="button"
               onClick={toggleTheme}
               aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
               title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
-              className="neu-icon-btn flex h-10 w-10 cursor-pointer items-center justify-center rounded-full"
+              className="neo-btn flex h-9 w-9 cursor-pointer items-center justify-center rounded-[11px] text-[var(--ink)]"
             >
-              {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
+              {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
             </button>
 
             <button
               type="button"
               onClick={() => setReportOpen(true)}
-              className="neu-btn-primary cursor-pointer rounded-full px-5 py-2.5 text-sm font-semibold"
+              className="neo-btn-accent hidden cursor-pointer rounded-[12px] px-4 py-2 text-[12.5px] font-semibold xl:inline-flex"
             >
-              View Sample Report
+              Sample Report
             </button>
           </div>
 
-          <div className="flex items-center gap-3 md:hidden">
+          <div className="flex items-center gap-2 md:hidden">
             <button
               type="button"
               onClick={toggleTheme}
               aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
-              className="neu-icon-btn flex h-10 w-10 cursor-pointer items-center justify-center rounded-full"
+              className="neo-btn flex h-9 w-9 cursor-pointer items-center justify-center rounded-[11px] text-[var(--ink)]"
             >
-              {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
+              {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
             </button>
 
             <button
               type="button"
-              className="neu-icon-btn flex h-10 w-10 cursor-pointer items-center justify-center rounded-full"
+              className="neo-btn flex h-9 w-9 cursor-pointer items-center justify-center rounded-[11px] text-[var(--ink)]"
               onClick={() => setMenuOpen((open) => !open)}
               aria-expanded={menuOpen}
               aria-label={menuOpen ? 'Close navigation' : 'Open navigation'}
             >
-              {menuOpen ? <X size={21} /> : <Menu size={21} />}
+              {menuOpen ? <X size={18} /> : <Menu size={18} />}
             </button>
           </div>
         </div>
 
         {menuOpen && (
-          <nav className="border-t border-[#17282F]/10 bg-[#FAFBFD] px-5 py-5 dark:border-[#BBF8D6]/12 dark:bg-[#17282F] md:hidden">
-            <div className="mx-auto flex max-w-7xl flex-col gap-2">
+          <nav className="glass-panel mx-auto mt-2 max-w-7xl rounded-[20px] p-4 md:hidden">
+            <div className="flex flex-col gap-1.5">
               {navItems.map((item) => (
                 <a
                   key={item.href}
                   href={item.href}
                   onClick={() => setMenuOpen(false)}
-                  className="rounded-xl px-4 py-3 text-sm font-semibold text-[#17282F] transition-colors hover:bg-[#BBF8D6]/40 hover:text-[#1E5A41] dark:text-[#E9F6ED] dark:hover:bg-[#1B2F37] dark:hover:text-[#C6EF77]"
+                  className={`rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors ${
+                    activeSection === item.href
+                      ? 'bg-[#BBF8D6]/50 text-[#1E5A41] dark:bg-[#1E5A41]/60 dark:text-[#C6EF77]'
+                      : 'text-[#17282F] hover:bg-[#BBF8D6]/40 hover:text-[#1E5A41] dark:text-[#E9F6ED] dark:hover:bg-[#1B2F37] dark:hover:text-[#C6EF77]'
+                  }`}
                 >
                   {item.label}
                 </a>
@@ -449,7 +458,7 @@ export function Home() {
                   setMenuOpen(false)
                   setReportOpen(true)
                 }}
-                className="neu-btn-primary mt-2 cursor-pointer rounded-full px-5 py-3 text-sm font-semibold"
+                className="neo-btn-accent mt-2 cursor-pointer rounded-full px-5 py-3 text-sm font-semibold"
               >
                 View Sample Report
               </button>
@@ -457,6 +466,8 @@ export function Home() {
           </nav>
         )}
       </header>
+
+      <FloatingBottomDock />
 
       <main>
         <section
@@ -513,7 +524,7 @@ export function Home() {
           <a
             href="#about"
             aria-label="Scroll to learn more"
-            className="absolute bottom-7 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-[#344C44] dark:text-[#9EBCB0]"
+            className="absolute bottom-24 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-[#344C44] md:bottom-7 dark:text-[#9EBCB0]"
           >
             Scroll
             <ChevronDown size={19} className="animate-bounce text-[#1E5A41] dark:text-[#C6EF77]" />
@@ -1075,7 +1086,7 @@ export function Home() {
         </section>
       </main>
 
-      <footer className="border-t border-[#17282F]/10 bg-[#FAFCFE] px-5 py-12 text-[#17282F] transition-colors duration-300 dark:border-[#BBF8D6]/10 dark:bg-[#101D22] dark:text-[#E9F6ED] sm:px-8 lg:px-12">
+      <footer className="border-t border-[#17282F]/10 bg-[#FAFCFE] px-5 pb-28 pt-12 text-[#17282F] transition-colors duration-300 dark:border-[#BBF8D6]/10 dark:bg-[#101D22] dark:text-[#E9F6ED] sm:px-8 md:pb-12 lg:px-12">
         <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-8 border-b border-[#17282F]/10 pb-10 dark:border-[#BBF8D6]/12 sm:flex-row sm:items-end">
           <div>
             <div className="text-4xl leading-none">

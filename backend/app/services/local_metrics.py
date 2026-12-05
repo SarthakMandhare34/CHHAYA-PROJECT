@@ -16,6 +16,7 @@ import statistics
 import threading
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -354,62 +355,80 @@ def _compute_stage2_from_gee(focus: Focus, period: str, units: dict[str, Any]) -
     ring_ee = ee.Geometry.Polygon(list(ring_poly.exterior.coords))
     outer_ee = ee.Geometry.Polygon(list(outer_poly.exterior.coords))
 
-    # 1. Water-dominated check (>80% permanent water via ESA WorldCover)
+    # 1 & 2. Run water check, S2/Landsat composite metadata, and Open Buildings check in parallel
     t0 = time.perf_counter()
     wc_img = ee.ImageCollection("ESA/WorldCover/v200").first().select("Map")
-    water_raw = with_retry(lambda: wc_img.eq(80).reduceRegion(ee.Reducer.mean(), disk_ee, scale=60, maxPixels=1e7).getInfo()) or {}
-    timings_ms["worldcover_water"] = round((time.perf_counter() - t0) * 1000, 1)
-    water_frac = float(water_raw.get("Map") or 0.0)
-    if water_frac > 0.80:
-        return {
-            "ndvi_mean": None,
-            "lst_mean": None,
-            "lst_level": None,
-            "ndvi_min": None,
-            "ndvi_max": None,
-            "lst_min": None,
-            "lst_p90": None,
-            "lst_max": None,
-            "tree_cover_pct": None,
-            "bare_or_built_pct": None,
-            "hotspot_share": None,
-            "plantable_ha_total": 0.0,
-            "building_footprints_available": False,
-            "mask_confidence": "unavailable",
-            "mask_notice": "Mostly water (>80% water cover).",
-            "water_dominated": True,
-            "water_fraction": round(water_frac, 3),
-            "notice": "Mostly water (>80% water cover) — urban vegetation and surface heat statistics are not computed for water-dominated areas.",
-            "vs_surroundings": {
-                "ring_radius_km": focus.radius_km * 2,
-                "ndvi_delta": None,
-                "lst_delta": None,
-                "note": "Mostly water (>80% of this circle is water).",
-            },
-            "unit_stats": {},
-            "pixel_correlation": None,
-            "satellites": [],
-            "scene_count": 0,
-            "clean_obs_mean": None,
-            "cloud_free_fraction": None,
-            "obs3_fraction": None,
-            "clean_obs_share": None,
-            "lst_confidence": "",
-            "lst_clean_obs_mean": None,
-            "lst_cloud_free_fraction": None,
-            "lst_obs3_fraction": None,
-            "lst_clean_obs_share": None,
-            "image_dates": {"start": start, "end": end},
-            "confidence": "",
-            "data_source": "earth_engine",
-            "timings_ms": timings_ms,
-        }
 
-    # 2. Build composites (S2 NDVI + Anomaly Landsat LST)
-    t1 = time.perf_counter()
-    ndvi_img, s2_count, s2_latest = build_s2_ndvi_with_meta(outer_ee, start, end)
-    lst_img, lst_raw_median, lst_count, lst_latest, lst_ref_level = build_landsat_anomaly_lst(outer_ee, start, end)
-    timings_ms["build_composites"] = round((time.perf_counter() - t1) * 1000, 1)
+    def _check_water():
+        return with_retry(
+            lambda: wc_img.eq(80).reduceRegion(ee.Reducer.mean(), disk_ee, scale=60, maxPixels=1e7).getInfo()
+        ) or {}
+
+    def _check_buildings():
+        try:
+            bldg_fc = ee.FeatureCollection("GOOGLE/Research/open-buildings/v3/polygons").filterBounds(disk_ee).limit(5)
+            return int(with_retry(lambda: bldg_fc.size().getInfo()) or 0)
+        except Exception:
+            return 0
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        f_water = pool.submit(_check_water)
+        f_s2 = pool.submit(build_s2_ndvi_with_meta, outer_ee, start, end)
+        f_lst = pool.submit(build_landsat_anomaly_lst, outer_ee, start, end)
+        f_bldg = pool.submit(_check_buildings)
+
+        water_raw = f_water.result()
+        timings_ms["worldcover_water"] = round((time.perf_counter() - t0) * 1000, 1)
+        water_frac = float(water_raw.get("Map") or 0.0)
+        if water_frac > 0.80:
+            return {
+                "ndvi_mean": None,
+                "lst_mean": None,
+                "lst_level": None,
+                "ndvi_min": None,
+                "ndvi_max": None,
+                "lst_min": None,
+                "lst_p90": None,
+                "lst_max": None,
+                "tree_cover_pct": None,
+                "bare_or_built_pct": None,
+                "hotspot_share": None,
+                "plantable_ha_total": 0.0,
+                "building_footprints_available": False,
+                "mask_confidence": "unavailable",
+                "mask_notice": "Mostly water (>80% water cover).",
+                "water_dominated": True,
+                "water_fraction": round(water_frac, 3),
+                "notice": "Mostly water (>80% water cover) — urban vegetation and surface heat statistics are not computed for water-dominated areas.",
+                "vs_surroundings": {
+                    "ring_radius_km": focus.radius_km * 2,
+                    "ndvi_delta": None,
+                    "lst_delta": None,
+                    "note": "Mostly water (>80% of this circle is water).",
+                },
+                "unit_stats": {},
+                "pixel_correlation": None,
+                "satellites": [],
+                "scene_count": 0,
+                "clean_obs_mean": None,
+                "cloud_free_fraction": None,
+                "obs3_fraction": None,
+                "clean_obs_share": None,
+                "lst_confidence": "",
+                "lst_clean_obs_mean": None,
+                "lst_cloud_free_fraction": None,
+                "lst_obs3_fraction": None,
+                "lst_clean_obs_share": None,
+                "image_dates": {"start": start, "end": end},
+                "confidence": "",
+                "data_source": "earth_engine",
+                "timings_ms": timings_ms,
+            }
+
+        ndvi_img, s2_count, s2_latest = f_s2.result()
+        lst_img, lst_raw_median, lst_count, lst_latest, lst_ref_level = f_lst.result()
+        bldg_count = f_bldg.result()
+    timings_ms["build_composites_parallel"] = round((time.perf_counter() - t0) * 1000, 1)
 
     s2_count = int(s2_count or 0)
     lst_count = int(lst_count or 0)
@@ -442,13 +461,6 @@ def _compute_stage2_from_gee(focus: Focus, period: str, units: dict[str, Any]) -
     plantable_raw = (wc_img.eq(60).Or(wc_img.eq(30))).And(ndvi_img.lt(PLANTING_ASSUMPTIONS["ndvi_plantable_max"])).rename("PLANTABLE")
     pop_img = build_worldpop_population(outer_ee).rename("POP")
 
-    # Check Google Open Buildings coverage
-    bldg_count = 0
-    try:
-        bldg_fc = ee.FeatureCollection("GOOGLE/Research/open-buildings/v3/polygons").filterBounds(disk_ee).limit(5)
-        bldg_count = int(with_retry(lambda: bldg_fc.size().getInfo()) or 0)
-    except Exception:
-        bldg_count = 0
     building_footprints_available = bldg_count > 0
     mask_confidence = "high" if building_footprints_available else "medium"
     mask_notice = (
@@ -457,27 +469,55 @@ def _compute_stage2_from_gee(focus: Focus, period: str, units: dict[str, Any]) -
         else "Google Open Buildings coverage unavailable here; relying on ESA WorldCover built-up mask (mask confidence lowered)."
     )
 
-    # 3. Single combined reduceRegion over disk_ee
+    # 3, 4, 5. Run disk reduce, ring reduce, 2000-px sample, and H3 batched reduceRegions concurrently
     t2 = time.perf_counter()
     combined_disk = ee.Image.cat([
         ndvi_img, lst_img, lst_raw_median.rename("LST_RAW"), tree_mask, bare_mask,
         s2_obs, s2_cf, s2_obs3, lst_obs, lst_cf, lst_obs3,
     ])
     disk_reducer = ee.Reducer.mean().combine(ee.Reducer.percentile([2, 90, 98]), sharedInputs=True)
-    disk_raw = with_retry(
-        lambda: combined_disk.reduceRegion(disk_reducer, disk_ee, scale=30, tileScale=4, maxPixels=1e7).getInfo()
-    ) or {}
-    timings_ms["disk_reduce"] = round((time.perf_counter() - t2) * 1000, 1)
 
-    # 4. Single combined reduceRegion over ring_ee + 2,000-pixel sample for pixel correlation
-    t3 = time.perf_counter()
-    ring_raw = with_retry(
-        lambda: ee.Image.cat([ndvi_img, lst_img]).reduceRegion(ee.Reducer.mean(), ring_ee, scale=60, tileScale=4, maxPixels=1e7).getInfo()
-    ) or {}
-    px_sample = with_retry(
-        lambda: ee.Image.cat([ndvi_img, lst_img]).sample(region=disk_ee, scale=30, numPixels=2000, seed=42, geometries=False).getInfo()
-    ) or {}
-    timings_ms["ring_and_pixel_sample"] = round((time.perf_counter() - t3) * 1000, 1)
+    features = units.get("features") or []
+    ee_feats = [
+        ee.Feature(ee.Geometry.Polygon(f["geometry"]["coordinates"]), {"unit_id": f["properties"]["id"]})
+        for f in features
+        if f.get("geometry", {}).get("type") == "Polygon"
+    ]
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        f_disk = pool.submit(
+            lambda: with_retry(
+                lambda: combined_disk.reduceRegion(disk_reducer, disk_ee, scale=30, tileScale=4, maxPixels=1e7).getInfo()
+            ) or {}
+        )
+        f_ring = pool.submit(
+            lambda: with_retry(
+                lambda: ee.Image.cat([ndvi_img, lst_img]).reduceRegion(ee.Reducer.mean(), ring_ee, scale=60, tileScale=4, maxPixels=1e7).getInfo()
+            ) or {}
+        )
+        f_px = pool.submit(
+            lambda: with_retry(
+                lambda: ee.Image.cat([ndvi_img, lst_img]).sample(region=disk_ee, scale=30, numPixels=2000, seed=42, geometries=False).getInfo()
+            ) or {}
+        )
+        f_units = (
+            pool.submit(
+                lambda: with_retry(
+                    lambda: ee.Image.cat([ndvi_img, lst_img, tree_mask, wc_water, wc_wetland, plantable_raw, pop_img])
+                    .reduceRegions(collection=ee.FeatureCollection(ee_feats), reducer=ee.Reducer.mean(), scale=30, tileScale=4)
+                    .getInfo()
+                ) or {}
+            )
+            if ee_feats
+            else None
+        )
+
+        disk_raw = f_disk.result()
+        ring_raw = f_ring.result()
+        px_sample = f_px.result()
+        fc_res = f_units.result() if f_units is not None else {}
+
+    timings_ms["parallel_reductions"] = round((time.perf_counter() - t2) * 1000, 1)
 
     px_xs, px_ys = [], []
     for f in px_sample.get("features", []):
@@ -524,24 +564,12 @@ def _compute_stage2_from_gee(focus: Focus, period: str, units: dict[str, Any]) -
     ndvi_delta = round(float(c_ndvi) - float(r_ndvi), 3) if (c_ndvi is not None and r_ndvi is not None) else None
     lst_delta = round(float(c_lst) - float(r_lst), 1) if (c_lst is not None and r_lst is not None) else None
 
-    # 5. Single batched reduceRegions for all H3 units (NDVI, LST, TREE, WC_WATER, WC_WET, PLANTABLE, POP)
-    t4 = time.perf_counter()
+    # 5. Populate unit_stats from batched reduceRegions result
     unit_stats: dict[str, dict[str, Any]] = {}
-    features = units.get("features") or []
     unit_rows: list[dict[str, Any]] = []
     plantable_ha_total = 0.0
-    if features:
-        ee_feats = [
-            ee.Feature(ee.Geometry.Polygon(f["geometry"]["coordinates"]), {"unit_id": f["properties"]["id"]})
-            for f in features
-            if f.get("geometry", {}).get("type") == "Polygon"
-        ]
-        if ee_feats:
-            fc = ee.FeatureCollection(ee_feats)
-            batched_img = ee.Image.cat([ndvi_img, lst_img, tree_mask, wc_water, wc_wetland, plantable_raw, pop_img])
-            fc_res = with_retry(
-                lambda: batched_img.reduceRegions(collection=fc, reducer=ee.Reducer.mean(), scale=30, tileScale=4).getInfo()
-            ) or {}
+    if ee_feats:
+        if True:
             by_id = {
                 item.get("properties", {}).get("unit_id"): item.get("properties", {})
                 for item in fc_res.get("features", [])
@@ -577,7 +605,6 @@ def _compute_stage2_from_gee(focus: Focus, period: str, units: dict[str, Any]) -
                     "excluded_wet_water": (w_share > 0.50) or (wet_share > 0.50),
                 }
                 unit_rows.append(row)
-    timings_ms["units_batched_reduce"] = round((time.perf_counter() - t4) * 1000, 1)
 
     unit_rows, hotspot_share = classify_hotspots_for_units(unit_rows, ring_lst=r_lst, ring_km=focus.radius_km * 2)
     score_priority_units(unit_rows, pixel_stats=pixel_correlation)

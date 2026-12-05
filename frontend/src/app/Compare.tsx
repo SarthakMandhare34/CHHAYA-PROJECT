@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { ArrowRight, Flame, Search, Sun, Moon, Trees } from 'lucide-react'
+import { ArrowRight, Flame, Search, Trees } from 'lucide-react'
+import { FloatingAppNav } from '../components/FloatingAppNav'
 import {
   DEFAULT_RADIUS_KM,
   RADII_KM,
@@ -194,7 +195,7 @@ function SideControls({
           aria-label={`${label} season`}
           value={config.period}
           onChange={(e) => onChange({ ...config, period: e.target.value as Season })}
-          className="rounded-[10px] border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-[12px] text-[var(--ink)]"
+          className="inset-field rounded-[10px] px-2.5 py-1.5 text-[12px] text-[var(--ink)] outline-none"
         >
           {COMPARE_PERIODS.map((s) => (
             <option key={s} value={s}>
@@ -207,7 +208,7 @@ function SideControls({
           aria-label={`${label} radius`}
           value={config.radiusKm}
           onChange={(e) => onChange({ ...config, radiusKm: Number(e.target.value) as RadiusKm })}
-          className="rounded-[10px] border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-[12px] text-[var(--ink)]"
+          className="inset-field rounded-[10px] px-2.5 py-1.5 text-[12px] text-[var(--ink)] outline-none"
         >
           {RADII_KM.map((r) => (
             <option key={r} value={r}>
@@ -322,33 +323,15 @@ export function Compare() {
       : '—'
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--ink)]">
-      <header className="sticky top-0 z-40 border-b border-[var(--line)] bg-[var(--surface)]/90 px-5 py-3 backdrop-blur">
-        <div className="mx-auto grid max-w-6xl grid-cols-[1fr_auto] items-center gap-4 md:grid-cols-[1fr_auto_1fr]">
-          <Link to="/" className="font-display flex justify-self-start items-center text-[24px] font-extrabold leading-none tracking-[-0.07em]">
-            छा<span className="text-[var(--accent)]">YA</span>
-          </Link>
+    <div className="chhaya-app-bg min-h-screen pb-28 text-[var(--ink)] md:pb-12">
+      <FloatingAppNav
+        isDark={isDark}
+        onToggleTheme={toggleTheme}
+        mobileTitle="Compare"
+        maxWidthClass="max-w-6xl"
+      />
 
-          <nav className="hidden items-center justify-self-center gap-2 text-[13px] md:flex" aria-label="Primary">
-            <Link to="/" className="inline-flex h-9 items-center rounded-[10px] px-3 text-[var(--ink-2)] hover:text-[var(--ink)]">Overview</Link>
-            <Link to="/explore" className="inline-flex h-9 items-center rounded-[10px] px-3 text-[var(--ink-2)] hover:text-[var(--ink)]">Explore</Link>
-            <Link to="/priority-zones" className="inline-flex h-9 items-center rounded-[10px] px-3 text-[var(--ink-2)] hover:text-[var(--ink)]">Priority zones</Link>
-            <Link to="/compare" className="inline-flex h-9 items-center rounded-[10px] bg-[var(--accent)] px-3 font-medium text-[var(--on-accent)]">Compare</Link>
-            <Link to="/method" className="inline-flex h-9 items-center rounded-[10px] px-3 text-[var(--ink-2)] hover:text-[var(--ink)]">Method</Link>
-          </nav>
-
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-            className="inline-flex h-9 w-9 shrink-0 justify-self-end items-center justify-center rounded-[11px] border border-[var(--line)] bg-[var(--surface-2)] text-[var(--ink)] transition-colors hover:border-[var(--accent)]/50 hover:text-[var(--accent)]"
-          >
-            {isDark ? <Sun size={15} /> : <Moon size={15} />}
-          </button>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 lg:px-6">
+      <main className="mx-auto max-w-6xl space-y-6 px-3.5 py-4 sm:px-5 lg:px-6 lg:py-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="font-display text-2xl font-semibold">Side-by-Side City & Season Comparison</h1>

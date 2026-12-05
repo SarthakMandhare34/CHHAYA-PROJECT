@@ -17,6 +17,11 @@ Requires-Dist: apscheduler>=3.10.4
 Requires-Dist: shapely>=2.0.6
 Requires-Dist: cachetools>=5.5.0
 Requires-Dist: slowapi>=0.1.9
+Requires-Dist: pillow>=11.0.0
+Requires-Dist: rasterio>=1.4.0
+Requires-Dist: rio-tiler>=7.0.0
+Requires-Dist: titiler-core>=0.19.0
+Requires-Dist: h3>=4.1.0
 Provides-Extra: dev
 Requires-Dist: pytest>=8.3.0; extra == "dev"
 Requires-Dist: pytest-asyncio>=0.24.0; extra == "dev"

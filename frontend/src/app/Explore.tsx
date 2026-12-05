@@ -18,6 +18,7 @@ import {
   Trees,
   X,
 } from 'lucide-react'
+import { FloatingBottomDock, buildAppNavItems } from '../components/FloatingAppNav'
 import ExploreMap, { type MapFocusPoint } from '../components/explore/ExploreMap'
 import { VerifySourcesCard } from '../components/explore/VerifySourcesCard'
 import {
@@ -78,6 +79,55 @@ import {
 
 type PanelTab = 'overview' | 'hotspots' | 'priority' | 'trend'
 
+type LocationStatus =
+  | 'initializing'
+  | 'permission_required'
+  | 'detecting'
+  | 'available'
+  | 'permission_denied'
+  | 'unavailable'
+  | 'manual'
+
+const LAST_LOCATION_STORAGE_KEY = 'chhaya-last-location'
+
+function readSavedLocation(): MapFocusPoint | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = window.localStorage.getItem(LAST_LOCATION_STORAGE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<MapFocusPoint>
+    if (
+      typeof parsed.lat === 'number' &&
+      typeof parsed.lng === 'number' &&
+      Number.isFinite(parsed.lat) &&
+      Number.isFinite(parsed.lng) &&
+      parsed.lat >= -90 &&
+      parsed.lat <= 90 &&
+      parsed.lng >= -180 &&
+      parsed.lng <= 180
+    ) {
+      return {
+        lat: Number(parsed.lat.toFixed(4)),
+        lng: Number(parsed.lng.toFixed(4)),
+        radiusKm: parseRadiusParam(parsed.radiusKm != null ? String(parsed.radiusKm) : null),
+        name: typeof parsed.name === 'string' && parsed.name.trim() ? parsed.name.trim() : null,
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null
+}
+
+function saveLastLocation(point: MapFocusPoint) {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(LAST_LOCATION_STORAGE_KEY, JSON.stringify(point))
+  } catch {
+    // ignore storage errors
+  }
+}
+
 function isInIndia(lat: number, lng: number): boolean {
   return lat >= 6.4 && lat <= 37.6 && lng >= 68.1 && lng <= 97.4
 }
@@ -110,9 +160,12 @@ function parseInitialFocus(params: URLSearchParams): MapFocusPoint | null {
 
 export function Explore() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const initialFocus = useMemo(() => parseInitialFocus(searchParams), []) // read URL once on mount
+  const initialFocus = useMemo(() => parseInitialFocus(searchParams) ?? readSavedLocation(), []) // URL or saved location once on mount
 
   const [focus, setFocus] = useState<MapFocusPoint | null>(initialFocus)
+  const [locationStatus, setLocationStatus] = useState<LocationStatus>(() =>
+    initialFocus ? (parseInitialFocus(searchParams) ? 'manual' : 'available') : 'initializing',
+  )
   const [availablePeriods, setAvailablePeriods] = useState<string[]>(() =>
     initialFocus ? defaultPeriodsFor(initialFocus.lat, initialFocus.lng) : ['summer', 'monsoon', 'winter'],
   )
@@ -209,6 +262,9 @@ export function Explore() {
   const [tabletRightDrawerOpen, setTabletRightDrawerOpen] = useState(false)
 
   const searchAbortRef = useRef<AbortController | null>(null)
+  const reverseAbortRef = useRef<AbortController | null>(null)
+  const focusSeqRef = useRef(0)
+  const initLocationOnceRef = useRef(false)
   const opacityTimerRef = useRef<number | null>(null)
   const [gibsLayer, setGibsLayer] = useState<GibsLayerId>('off')
   const [gibsDate, setGibsDate] = useState<string>(() => getDefaultGibsDate('MODIS_Terra_CorrectedReflectance_TrueColor'))
@@ -233,12 +289,13 @@ export function Explore() {
     }
   }, [layerOpacityInput])
 
-  // Sync URL query params: /explore?lat=&lng=&r=&layer=&period=&name=
+  // Persist authoritative location to URL + localStorage
   useEffect(() => {
     if (!focus) {
       setSearchParams({}, { replace: true })
       return
     }
+    saveLastLocation(focus)
     const next = new URLSearchParams()
     next.set('lat', focus.lat.toFixed(4))
     next.set('lng', focus.lng.toFixed(4))
@@ -249,15 +306,25 @@ export function Explore() {
     setSearchParams(next, { replace: true })
   }, [focus, showLst, period, setSearchParams])
 
-  // Apply location helper
+  // Apply authoritative location helper (cancels stale reverse-geocode & weather requests)
   const applyFocusLocation = useCallback(
-    (lat: number, lng: number, options?: { radiusKm?: RadiusKm; name?: string | null; skipReverseGeocode?: boolean }) => {
+    (
+      lat: number,
+      lng: number,
+      options?: { radiusKm?: RadiusKm; name?: string | null; skipReverseGeocode?: boolean; source?: 'gps' | 'manual' },
+    ) => {
+      const seq = ++focusSeqRef.current
+      reverseAbortRef.current?.abort()
+      const revCtrl = new AbortController()
+      reverseAbortRef.current = revCtrl
+
       const roundedLat = Number(lat.toFixed(4))
       const roundedLng = Number(lng.toFixed(4))
       const nextRadius = options?.radiusKm ?? focus?.radiusKm ?? DEFAULT_RADIUS_KM
       const validPeriods = defaultPeriodsFor(roundedLat, roundedLng)
       setAvailablePeriods(validPeriods)
       setPeriod((prev) => (validPeriods.includes(String(prev).toLowerCase()) ? prev : (validPeriods[0] as Season)))
+      setLocationStatus(options?.source === 'gps' ? 'available' : 'manual')
       setFocus({
         lat: roundedLat,
         lng: roundedLng,
@@ -269,19 +336,20 @@ export function Explore() {
       setLocateNotice(null)
       setSearchOpen(false)
 
-      // Fetch live Open-Meteo air temp / humidity / AQI automatically for the selected pin
+      // Fetch live Open-Meteo air temp / humidity / AQI for the selected pin (guarded against stale responses)
       void fetchPointWeather(roundedLat, roundedLng)
         .then((w) => {
-          if (w) setClickedWeather({ lat: roundedLat, lng: roundedLng, data: w })
+          if (w && seq === focusSeqRef.current) {
+            setClickedWeather({ lat: roundedLat, lng: roundedLng, data: w })
+          }
         })
-        .catch(() => {})
+        .catch(() => { })
 
       if (!options?.name && !options?.skipReverseGeocode) {
         setSearchQuery(`${roundedLat.toFixed(4)}, ${roundedLng.toFixed(4)}`)
-        const ctrl = new AbortController()
-        reverseGeocode(roundedLat, roundedLng, ctrl.signal)
+        reverseGeocode(roundedLat, roundedLng, revCtrl.signal)
           .then((resolved) => {
-            if (!resolved) return
+            if (!resolved || seq !== focusSeqRef.current || revCtrl.signal.aborted) return
             setSearchQuery(resolved)
             setFocus((curr) => {
               if (!curr || curr.lat !== roundedLat || curr.lng !== roundedLng || curr.name) return curr
@@ -301,30 +369,71 @@ export function Explore() {
       setSearchQuery(item.name)
       setSearchResults([])
       setSearchOpen(false)
-      applyFocusLocation(item.lat, item.lon, { name: item.name, skipReverseGeocode: true })
+      applyFocusLocation(item.lat, item.lon, { name: item.name, skipReverseGeocode: true, source: 'manual' })
     },
     [applyFocusLocation],
   )
 
   const handleUseMyLocation = useCallback(() => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setLocationStatus('unavailable')
       setLocateNotice('Location is unavailable in this browser.')
       return
     }
     setLocating(true)
+    setLocationStatus('detecting')
     setLocateNotice(null)
+
+    const onSuccess = (pos: GeolocationPosition) => {
+      setLocating(false)
+      applyFocusLocation(pos.coords.latitude, pos.coords.longitude, { name: null, source: 'gps' })
+      if (pos.coords.accuracy > 1000) {
+        setLocateNotice(
+          `Detected approximate network location (±${Math.round(pos.coords.accuracy)} m). Drag the pin or search for street-level precision.`,
+        )
+      }
+    }
+
+    const onFinalError = (err: GeolocationPositionError) => {
+      setLocating(false)
+      if (err.code === 1) {
+        setLocationStatus('permission_denied')
+        setLocateNotice('Location permission denied. Allow location in browser settings or search instead.')
+      } else {
+        setLocationStatus('unavailable')
+        setLocateNotice('Unable to determine your location (browser geolocation unavailable). Search or click the map instead.')
+      }
+    }
+
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLocating(false)
-        applyFocusLocation(pos.coords.latitude, pos.coords.longitude, { name: null })
-      },
+      onSuccess,
       (err) => {
-        setLocating(false)
-        setLocateNotice(err.code === 1 ? 'Location permission denied. Search or click the map instead.' : 'Unable to determine your GPS location.')
+        if (err.code === 1) {
+          onFinalError(err)
+          return
+        }
+        // Desktop/Brave fallback: retry fresh (maximumAge: 0) without strict GPS hardware requirement
+        navigator.geolocation.getCurrentPosition(
+          onSuccess,
+          onFinalError,
+          { enableHighAccuracy: false, timeout: 8000, maximumAge: 0 },
+        )
       },
-      { enableHighAccuracy: true, timeout: 9000, maximumAge: 60000 },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 },
     )
   }, [applyFocusLocation])
+
+  // Auto-detect browser location once on initial visit if no URL or saved location exists
+  useEffect(() => {
+    if (initLocationOnceRef.current) return
+    initLocationOnceRef.current = true
+    if (focus) return
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setLocationStatus('unavailable')
+      return
+    }
+    handleUseMyLocation()
+  }, [focus, handleUseMyLocation])
 
   // Debounced location search autocomplete (300ms)
   useEffect(() => {
@@ -377,7 +486,12 @@ export function Explore() {
 
     const { lat, lng, radiusKm, name } = focus
     const pStr = String(period).toLowerCase()
-    let pending = 5
+    setLocalHotspots(null)
+    setLocalPriority(null)
+    setLocalCorrelation(null)
+    setLocalTrend(null)
+
+    let pending = 2
     const finishOne = () => {
       pending -= 1
       if (pending <= 0 && !ctrl.signal.aborted) {
@@ -422,35 +536,47 @@ export function Explore() {
       })
       .finally(finishOne)
 
-    fetchLocalHotspots(lat, lng, radiusKm, pStr, ctrl.signal)
-      .then((res) => {
-        if (!ctrl.signal.aborted) setLocalHotspots(res)
-      })
-      .catch(() => {})
-      .finally(finishOne)
-
-    fetchLocalPriorityZones(lat, lng, radiusKm, pStr, ctrl.signal)
-      .then((res) => {
-        if (!ctrl.signal.aborted) setLocalPriority(res)
-      })
-      .catch(() => {})
-      .finally(finishOne)
-
-    fetchLocalCorrelation(lat, lng, radiusKm, pStr, ctrl.signal)
-      .then((res) => {
-        if (!ctrl.signal.aborted) setLocalCorrelation(res)
-      })
-      .catch(() => {})
-      .finally(finishOne)
-
-    fetchLocalTrend(lat, lng, radiusKm, pStr, ctrl.signal)
-      .then((trendRes) => {
-        if (!ctrl.signal.aborted) setLocalTrend(trendRes)
-      })
-      .catch(() => {})
-
     return () => ctrl.abort()
   }, [focus?.lat, focus?.lng, focus?.radiusKm, period])
+
+  // Lazy-load secondary tab telemetry (hotspots, priority, correlation, 12-month trend) only when opened
+  useEffect(() => {
+    if (!focus) return
+    const ctrl = new AbortController()
+    const { lat, lng, radiusKm } = focus
+    const pStr = String(period).toLowerCase()
+
+    if (activeTab === 'hotspots' && !localHotspots) {
+      fetchLocalHotspots(lat, lng, radiusKm, pStr, ctrl.signal)
+        .then((res) => {
+          if (!ctrl.signal.aborted && res) setLocalHotspots(res)
+        })
+        .catch(() => { })
+    } else if (activeTab === 'priority' && !localPriority) {
+      fetchLocalPriorityZones(lat, lng, radiusKm, pStr, ctrl.signal)
+        .then((res) => {
+          if (!ctrl.signal.aborted && res) setLocalPriority(res)
+        })
+        .catch(() => { })
+    } else if (activeTab === 'trend') {
+      if (!localCorrelation) {
+        fetchLocalCorrelation(lat, lng, radiusKm, pStr, ctrl.signal)
+          .then((res) => {
+            if (!ctrl.signal.aborted && res) setLocalCorrelation(res)
+          })
+          .catch(() => { })
+      }
+      if (!localTrend) {
+        fetchLocalTrend(lat, lng, radiusKm, pStr, ctrl.signal)
+          .then((trendRes) => {
+            if (!ctrl.signal.aborted && trendRes) setLocalTrend(trendRes)
+          })
+          .catch(() => { })
+      }
+    }
+
+    return () => ctrl.abort()
+  }, [activeTab, focus?.lat, focus?.lng, focus?.radiusKm, period, localHotspots, localPriority, localCorrelation, localTrend])
 
   // Fetch raster tile metadata ONCE per (focus, period, active base layer) + refresh before expiry
   const activeRasterLayer: 'ndvi' | 'lst' | null = showNdvi ? 'ndvi' : showLst ? 'lst' : null
@@ -516,11 +642,11 @@ export function Explore() {
                     setGeeTileMeta(updated)
                   }
                 })
-                .catch(() => {})
+                .catch(() => { })
             }
           }
         })
-        .catch(() => {})
+        .catch(() => { })
     }, 4000)
 
     return () => {
@@ -529,7 +655,7 @@ export function Explore() {
     }
   }, [focus?.lat, focus?.lng, focus?.radiusKm, period, activeRasterLayer, geeTileMeta?.place_key, cogStatus])
 
-  // Dev mode tile metrics poll
+  // Dev mode tile metrics poll (only while loading/fetching, throttled to 15s)
   useEffect(() => {
     if (!import.meta.env.DEV) return
     const ctrl = new AbortController()
@@ -538,15 +664,18 @@ export function Explore() {
         .then((m) => {
           if (m) setBackendTileMetrics(m)
         })
-        .catch(() => {})
+        .catch(() => { })
     }
     pull()
-    const id = window.setInterval(pull, 5000)
+    if (!loadingPlaceData && !rasterFetching) {
+      return () => ctrl.abort()
+    }
+    const id = window.setInterval(pull, 15000)
     return () => {
       ctrl.abort()
       window.clearInterval(id)
     }
-  }, [])
+  }, [loadingPlaceData, rasterFetching])
 
   // Base layer switches (mutually exclusive NDVI / LST, both can also be off)
   const toggleNdviLayer = useCallback((next: boolean) => {
@@ -612,35 +741,61 @@ export function Explore() {
       : null
 
   const hotspotItems = useMemo(() => {
-    if (!localHotspots?.items?.length) return []
-    return localHotspots.items.map((item, idx) => {
-      // Try to match with the enriched unit to get real name + secondary_label
-      const unitId = String(item.id ?? item.h3_index ?? '')
-      const unit = units.find((u) => u.properties.id === unitId)
-      return {
-        id: unitId || String(idx),
-        name: unit?.properties.name ?? String(item.name ?? `Cell ${idx + 1}`),
-        secondary_label: unit?.properties.secondary_label ?? null,
-        valueLabel: item.lst_celsius !== undefined && item.lst_celsius !== null ? `${Number(item.lst_celsius).toFixed(1)} °C` : '--',
-        pct: item.lst_celsius !== undefined && item.lst_celsius !== null ? Math.min(100, Math.max(10, Math.round((Number(item.lst_celsius) - 25) * 4))) : 0,
-      }
-    })
+    if (localHotspots?.items?.length) {
+      return localHotspots.items.map((item, idx) => {
+        const unitId = String(item.id ?? item.h3_index ?? '')
+        const unit = units.find((u) => u.properties.id === unitId)
+        return {
+          id: unitId || String(idx),
+          name: unit?.properties.name ?? String(item.name ?? `Cell ${idx + 1}`),
+          secondary_label: unit?.properties.secondary_label ?? null,
+          valueLabel: item.lst_celsius !== undefined && item.lst_celsius !== null ? `${Number(item.lst_celsius).toFixed(1)} °C` : '--',
+          pct: item.lst_celsius !== undefined && item.lst_celsius !== null ? Math.min(100, Math.max(10, Math.round((Number(item.lst_celsius) - 25) * 4))) : 0,
+        }
+      })
+    }
+    return units
+      .filter((u) => u.properties.hotspot && u.properties.lst_celsius != null)
+      .sort((a, b) => Number(b.properties.lst_celsius ?? 0) - Number(a.properties.lst_celsius ?? 0))
+      .slice(0, 5)
+      .map((u) => ({
+        id: u.properties.id,
+        name: u.properties.name,
+        secondary_label: u.properties.secondary_label ?? null,
+        valueLabel: `${Number(u.properties.lst_celsius).toFixed(1)} °C`,
+        pct: Math.min(100, Math.max(10, Math.round((Number(u.properties.lst_celsius) - 25) * 4))),
+      }))
   }, [localHotspots, units])
 
   const priorityItems = useMemo(() => {
-    if (!localPriority?.items?.length) return []
-    return localPriority.items.map((item, idx) => {
-      const score = item.priority_score !== undefined && item.priority_score !== null ? Math.round(Number(item.priority_score)) : 0
-      const unitId = String(item.id ?? item.h3_index ?? '')
-      const unit = units.find((u) => u.properties.id === unitId)
-      return {
-        id: unitId || String(idx),
-        name: unit?.properties.name ?? String(item.name ?? `Zone ${idx + 1}`),
-        secondary_label: unit?.properties.secondary_label ?? null,
-        valueLabel: score > 0 ? `${score}/100` : '--',
-        pct: Math.min(100, Math.max(0, score)),
-      }
-    })
+    if (localPriority?.items?.length) {
+      return localPriority.items.map((item, idx) => {
+        const score = item.priority_score !== undefined && item.priority_score !== null ? Math.round(Number(item.priority_score)) : 0
+        const unitId = String(item.id ?? item.h3_index ?? '')
+        const unit = units.find((u) => u.properties.id === unitId)
+        return {
+          id: unitId || String(idx),
+          name: unit?.properties.name ?? String(item.name ?? `Zone ${idx + 1}`),
+          secondary_label: unit?.properties.secondary_label ?? null,
+          valueLabel: score > 0 ? `${score}/100` : '--',
+          pct: Math.min(100, Math.max(0, score)),
+        }
+      })
+    }
+    return units
+      .filter((u) => u.properties.priority_score != null)
+      .sort((a, b) => Number(b.properties.priority_score ?? 0) - Number(a.properties.priority_score ?? 0))
+      .slice(0, 5)
+      .map((u) => {
+        const score = Math.round(Number(u.properties.priority_score ?? 0))
+        return {
+          id: u.properties.id,
+          name: u.properties.name,
+          secondary_label: u.properties.secondary_label ?? null,
+          valueLabel: score > 0 ? `${score}/100` : '--',
+          pct: Math.min(100, Math.max(0, score)),
+        }
+      })
   }, [localPriority, units])
 
   const renderSearchBox = (compact = false) => (
@@ -1046,7 +1201,7 @@ export function Explore() {
                 <div className="inset-field rounded-[14px] p-3.5 text-[12px] leading-relaxed text-[var(--ink-2)]">
                   <div className="mb-1 flex items-center gap-1.5 font-semibold text-[var(--ink)]">
                     <Trees size={14} className="text-[var(--accent)]" />
-                    <span>Priority Plantation Zones</span>
+                    <span>Plantation Zones</span>
                   </div>
                   <p>{localPriority?.note || 'Plantable-land masking (ESA WorldCover + buildings/roads) and priority scoring will be computed in Stage 4.'}</p>
                 </div>
@@ -1055,7 +1210,7 @@ export function Explore() {
                 to={`/priority-zones${focus ? `?lat=${focus.lat.toFixed(4)}&lng=${focus.lng.toFixed(4)}&r=${focus.radiusKm}&period=${encodeURIComponent(String(period).toLowerCase())}${focus.name ? `&name=${encodeURIComponent(focus.name)}` : ''}` : ''}`}
                 className="neo-btn flex w-full items-center justify-between rounded-[14px] px-3.5 py-2.5 text-[12px] font-medium text-[var(--ink)]"
               >
-                <span>Open Priority Zones view</span>
+                <span>Open Plantation Zone view</span>
                 <ChevronRight size={14} />
               </Link>
             </div>
@@ -1171,7 +1326,8 @@ export function Explore() {
         sourceMode={geeTileMeta?.source_mode ?? null}
         rasterFetching={rasterFetching}
         loadingData={loadingPlaceData}
-        onLocateUser={([lng, lat]) => applyFocusLocation(lat, lng)}
+        onLocateUser={([lng, lat]) => applyFocusLocation(lat, lng, { source: 'gps' })}
+        onRequestLocate={handleUseMyLocation}
         onLocateError={setLocateNotice}
         drawMode={drawMode}
         onDrawnGeometry={handleDrawnGeometry}
@@ -1191,45 +1347,49 @@ export function Explore() {
         }
       />
 
-      {/* Desktop Top Header Pill */}
-      <header className="explore-panel fixed left-5 right-5 top-4 z-30 hidden h-[60px] grid-cols-[1fr_auto_1fr] items-center gap-4 rounded-[22px] px-5 lg:grid">
+      {/* Desktop & Tablet Top Floating Header Pill */}
+      <header className="glass-panel fixed left-3 right-3 top-3 z-30 hidden h-[60px] grid-cols-[auto_1fr_auto] items-center gap-3 rounded-[22px] px-4 md:grid lg:left-5 lg:right-5 lg:top-4 lg:grid-cols-[1fr_auto_1fr] lg:gap-4 lg:px-5">
         <Link
           to="/"
-          className="explore-focus font-display flex justify-self-start items-center text-[24px] font-extrabold leading-none tracking-[-0.07em] text-[#17282F] dark:text-[#E9F6ED]"
+          className="explore-focus font-display flex justify-self-start items-center text-[23px] font-extrabold leading-none tracking-[-0.07em] text-[#17282F] lg:text-[24px] dark:text-[#E9F6ED]"
         >
           छा
           <span className="text-[#1E5A41] dark:text-[#C6EF77]">YA</span>
         </Link>
 
-        <nav aria-label="Primary" className="flex items-center justify-self-center gap-1.5 text-[13px] font-medium">
-          {[
-            { label: 'Overview', to: '/' },
-            { label: 'Explore', to: '/explore', active: true },
-            {
-              label: 'Priority zones',
-              to: `/priority-zones${focus ? `?lat=${focus.lat.toFixed(4)}&lng=${focus.lng.toFixed(4)}&r=${focus.radiusKm}&period=${encodeURIComponent(String(period).toLowerCase())}${focus.name ? `&name=${encodeURIComponent(focus.name)}` : ''}` : ''}`,
-            },
-            {
-              label: 'Compare',
-              to: `/compare${focus ? `?lat=${focus.lat.toFixed(4)}&lng=${focus.lng.toFixed(4)}&r=${focus.radiusKm}&period=${encodeURIComponent(String(period))}${focus.name ? `&name=${encodeURIComponent(focus.name)}` : ''}` : ''}`,
-            },
-            { label: 'Method', to: '/method' },
-          ].map((item) => (
-            <Link
-              key={item.to}
-              to={item.to}
-              className={`inline-flex h-9 items-center rounded-[11px] px-3 transition-colors ${
-                item.active
-                  ? 'bg-[var(--accent)] text-[var(--on-accent)]'
-                  : 'text-[var(--ink-2)] hover:bg-[var(--surface-2)] hover:text-[var(--ink)]'
-              }`}
-            >
-              {item.label}
-            </Link>
-          ))}
+        <nav aria-label="Primary" className="no-scrollbar flex items-center justify-self-center gap-1 overflow-x-auto text-[12.5px] font-medium lg:gap-1.5 lg:text-[13px]">
+          {buildAppNavItems(
+            focus
+              ? `lat=${focus.lat.toFixed(4)}&lng=${focus.lng.toFixed(4)}&r=${focus.radiusKm}&period=${encodeURIComponent(String(period).toLowerCase())}${focus.name ? `&name=${encodeURIComponent(focus.name)}` : ''}`
+              : '',
+          ).map((item) => {
+            const active = item.id === 'explore'
+            return (
+              <Link
+                key={item.id}
+                to={item.to}
+                aria-current={active ? 'page' : undefined}
+                className={`inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-[11px] px-2.5 transition lg:px-3.5 ${active
+                  ? 'neo-btn-accent font-semibold'
+                  : 'text-[var(--ink-2)] hover:bg-[var(--surface-2)]/75 hover:text-[var(--ink)]'
+                  }`}
+              >
+                {item.label}
+              </Link>
+            )
+          })}
         </nav>
 
-        <div className="flex items-center justify-self-end gap-2.5">
+        <div className="flex items-center justify-self-end gap-2">
+          <button
+            type="button"
+            onClick={() => setMobileFiltersOpen(true)}
+            className="neo-btn inline-flex h-9 items-center gap-1.5 rounded-[11px] px-3 text-[12px] font-medium text-[var(--ink)] lg:hidden"
+          >
+            <SlidersHorizontal size={14} className="text-[var(--accent)]" />
+            <span>Place &amp; Layers</span>
+          </button>
+
           {focus && (
             <span className="hidden h-9 items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface-2)] px-3.5 text-[11.5px] leading-none text-[var(--ink-2)] xl:inline-flex">
               <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
@@ -1241,17 +1401,17 @@ export function Explore() {
             type="button"
             onClick={toggleTheme}
             aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-            className="explore-focus inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] border border-[var(--line)] bg-[var(--surface-2)] text-[var(--ink)] transition-colors hover:border-[var(--accent)]/50 hover:text-[var(--accent)]"
+            className="neo-btn inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] text-[var(--ink)] hover:text-[var(--accent)]"
           >
             {isDark ? <Sun size={15} /> : <Moon size={15} />}
           </button>
         </div>
       </header>
 
-      {/* Mobile / Tablet Compact Top Bar */}
-      <header className="explore-panel fixed left-3 right-3 top-3 z-30 flex items-center justify-between gap-2 rounded-[18px] px-3 py-2 lg:hidden">
+      {/* Phone Compact Floating Top Bar */}
+      <header className="glass-panel fixed left-3 right-3 top-3 z-30 flex items-center justify-between gap-2 rounded-[18px] px-3 py-2 md:hidden">
         <div className="flex items-center gap-2">
-          <NeoButton onClick={() => setMobileMenuOpen((v) => !v)} aria-label="Open menu" className="!px-2.5 !py-1.5">
+          <NeoButton onClick={() => setMobileMenuOpen((v) => !v)} aria-label="Open menu" className="!min-h-[38px] !px-2.5 !py-1.5">
             <Menu size={16} />
           </NeoButton>
           <Link
@@ -1271,10 +1431,18 @@ export function Explore() {
           <span className="truncate">{focus?.name || (focus ? `${focus.lat.toFixed(3)}, ${focus.lng.toFixed(3)}` : 'Search any place...')}</span>
         </button>
 
-        <NeoButton onClick={() => setMobileFiltersOpen(true)} aria-label="Layers and filters" className="!px-2.5 !py-1.5">
+        <NeoButton onClick={() => setMobileFiltersOpen(true)} aria-label="Layers and filters" className="!min-h-[38px] !px-2.5 !py-1.5">
           <SlidersHorizontal size={15} />
         </NeoButton>
       </header>
+
+      <FloatingBottomDock
+        querySuffix={
+          focus
+            ? `lat=${focus.lat.toFixed(4)}&lng=${focus.lng.toFixed(4)}&r=${focus.radiusKm}&period=${encodeURIComponent(String(period).toLowerCase())}${focus.name ? `&name=${encodeURIComponent(focus.name)}` : ''}`
+            : ''
+        }
+      />
 
       {/* First-Visit Location Start Card (shown only when no ?lat=&lng= place is selected) */}
       {!focus && (
@@ -1292,6 +1460,12 @@ export function Explore() {
             </p>
 
             <div className="mt-4 space-y-2.5">
+              <div className="flex items-center justify-between text-[11px] text-[var(--ink-2)]">
+                <span>Location status:</span>
+                <span className="font-semibold capitalize text-[var(--ink)]">
+                  {locationStatus.replace('_', ' ')}
+                </span>
+              </div>
               {renderSearchBox(false)}
 
               <NeoButton
@@ -1391,12 +1565,12 @@ export function Explore() {
               <span>Base layers</span>
             </div>
             <LayerSwitchRow
-              label="NDVI vegetation (Sentinel-2 · 10 m)"
+              label="NDVI vegetation (Sentinel-2)"
               checked={showNdvi}
               onChange={toggleNdviLayer}
             />
             <LayerSwitchRow
-              label="Land surface temp (overpass ~10:30)"
+              label="Land surface temp (LANDSAT)"
               checked={showLst}
               onChange={toggleLstLayer}
             />
@@ -1524,15 +1698,15 @@ export function Explore() {
             <>
               {((showNdvi && localSummary?.ndvi_min != null && localSummary?.ndvi_max != null) ||
                 (showLst && localSummary?.lst_min != null && localSummary?.lst_max != null)) && (
-                <div className="mt-1 flex items-center justify-between text-[10px] tabular-nums text-[var(--ink-2)]">
-                  <span>Local 2–98% stretch</span>
-                  <span>
-                    {showNdvi
-                      ? `${localSummary?.ndvi_min?.toFixed(2)} to ${localSummary?.ndvi_max?.toFixed(2)}`
-                      : `${localSummary?.lst_min?.toFixed(1)}°C to ${localSummary?.lst_max?.toFixed(1)}°C`}
-                  </span>
-                </div>
-              )}
+                  <div className="mt-1 flex items-center justify-between text-[10px] tabular-nums text-[var(--ink-2)]">
+                    <span>Local 2–98% stretch</span>
+                    <span>
+                      {showNdvi
+                        ? `${localSummary?.ndvi_min?.toFixed(2)} to ${localSummary?.ndvi_max?.toFixed(2)}`
+                        : `${localSummary?.lst_min?.toFixed(1)}°C to ${localSummary?.lst_max?.toFixed(1)}°C`}
+                    </span>
+                  </div>
+                )}
               {geeTileMeta?.image_dates && (
                 <div className="mt-1.5 space-y-0.5 text-[10px] text-[var(--ink-2)]">
                   {/* NDVI source line (Sentinel-2) */}
@@ -1613,21 +1787,20 @@ export function Explore() {
                 </button>
               </div>
               <nav className="mt-6 flex flex-col gap-1.5 text-[14px]">
-                <Link to="/" className="rounded-[12px] px-3 py-2 hover:bg-[var(--surface-2)]">
-                  Overview
-                </Link>
-                <Link to="/explore" className="rounded-[12px] bg-[var(--accent)] px-3 py-2 font-medium text-[var(--on-accent)]">
-                  Explore
-                </Link>
-                <Link to="/priority-zones" className="rounded-[12px] px-3 py-2 hover:bg-[var(--surface-2)]">
-                  Priority zones
-                </Link>
-                <Link to="/compare" className="rounded-[12px] px-3 py-2 hover:bg-[var(--surface-2)]">
-                  Compare
-                </Link>
-                <Link to="/method" className="rounded-[12px] px-3 py-2 hover:bg-[var(--surface-2)]">
-                  Method
-                </Link>
+                {buildAppNavItems().map((item) => {
+                  const active = item.id === 'explore'
+                  return (
+                    <Link
+                      key={item.id}
+                      to={item.to}
+                      onClick={() => setMobileMenuOpen(false)}
+                      className={`rounded-[12px] px-3 py-2 ${active ? 'neo-btn-accent font-semibold' : 'hover:bg-[var(--surface-2)]'
+                        }`}
+                    >
+                      {item.label}
+                    </Link>
+                  )
+                })}
               </nav>
             </div>
             <div className="flex items-center justify-end gap-2 border-t border-[var(--line)] pt-4">

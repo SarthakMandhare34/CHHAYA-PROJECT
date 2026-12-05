@@ -7,15 +7,14 @@ import {
   LocateFixed,
   MapPin,
   MessageSquare,
-  Moon,
   Printer,
   Search,
   Send,
   Sparkles,
-  Sun,
   Trees,
   Users,
 } from 'lucide-react'
+import { FloatingAppNav } from '../components/FloatingAppNav'
 import {
   DEFAULT_RADIUS_KM,
   RADII_KM,
@@ -330,60 +329,28 @@ export function PriorityZones() {
   const exportUrl = (fmt: 'csv' | 'geojson') =>
     `${API_BASE}/api/v1/local/priority-zones?lat=${lat.toFixed(4)}&lng=${lng.toFixed(4)}&r=${radiusKm}&period=${encodeURIComponent(period)}&limit=200&format=${fmt}`
 
-  const exploreLink = `/explore?lat=${lat.toFixed(4)}&lng=${lng.toFixed(4)}&r=${radiusKm}&period=${encodeURIComponent(period)}${placeName ? `&name=${encodeURIComponent(placeName)}` : ''}`
-  const compareLink = `/compare?lat=${lat.toFixed(4)}&lng=${lng.toFixed(4)}&r=${radiusKm}&period=${encodeURIComponent(period as Season)}${placeName ? `&name=${encodeURIComponent(placeName)}` : ''}`
+  const querySuffix = `lat=${lat.toFixed(4)}&lng=${lng.toFixed(4)}&r=${radiusKm}&period=${encodeURIComponent(period)}${placeName ? `&name=${encodeURIComponent(placeName)}` : ''}`
+  const exploreLink = `/explore?${querySuffix}`
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--ink)]">
-      {/* Centered Navbar matching Explore & Compare */}
-      <header className="sticky top-0 z-40 border-b border-[var(--line)] bg-[var(--surface)]/92 px-5 py-3 backdrop-blur print:hidden">
-        <div className="mx-auto grid max-w-7xl grid-cols-[1fr_auto] items-center gap-4 md:grid-cols-[1fr_auto_1fr]">
+    <div className="chhaya-app-bg min-h-screen pb-28 text-[var(--ink)] md:pb-12">
+      <FloatingAppNav
+        isDark={isDark}
+        onToggleTheme={() => setIsDark((v) => !v)}
+        querySuffix={querySuffix}
+        mobileTitle="Plantation zone"
+        rightSlot={
           <Link
-            to="/"
-            className="font-display flex justify-self-start items-center text-[24px] font-extrabold leading-none tracking-[-0.07em] text-[#17282F] dark:text-[#E9F6ED]"
+            to={exploreLink}
+            className="neo-btn hidden items-center gap-1 rounded-[11px] px-3 py-1.5 text-[12px] font-medium text-[var(--ink)] sm:inline-flex"
           >
-            छा<span className="text-[#1E5A41] dark:text-[#C6EF77]">YA</span>
+            <span>Open Explore map</span>
+            <ArrowUpRight size={13} />
           </Link>
+        }
+      />
 
-          <nav className="hidden items-center justify-self-center gap-2 text-[13px] font-medium md:flex" aria-label="Primary">
-            <Link to="/" className="inline-flex h-9 items-center rounded-[10px] px-3 text-[var(--ink-2)] hover:text-[var(--ink)]">
-              Overview
-            </Link>
-            <Link to={exploreLink} className="inline-flex h-9 items-center rounded-[10px] px-3 text-[var(--ink-2)] hover:text-[var(--ink)]">
-              Explore
-            </Link>
-            <Link to="/priority-zones" className="inline-flex h-9 items-center rounded-[10px] bg-[var(--accent)] px-3 text-[var(--on-accent)]">
-              Priority zones
-            </Link>
-            <Link to={compareLink} className="inline-flex h-9 items-center rounded-[10px] px-3 text-[var(--ink-2)] hover:text-[var(--ink)]">
-              Compare
-            </Link>
-            <Link to="/method" className="inline-flex h-9 items-center rounded-[10px] px-3 text-[var(--ink-2)] hover:text-[var(--ink)]">
-              Method
-            </Link>
-          </nav>
-
-          <div className="flex items-center justify-self-end gap-2">
-            <Link
-              to={exploreLink}
-              className="hidden items-center gap-1 rounded-[10px] border border-[var(--line)] bg-[var(--surface-2)] px-3 py-1.5 text-[12px] font-medium text-[var(--ink)] transition hover:border-[var(--accent)]/50 sm:inline-flex"
-            >
-              <span>Open Explore map</span>
-              <ArrowUpRight size={13} />
-            </Link>
-            <button
-              type="button"
-              onClick={() => setIsDark((v) => !v)}
-              aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] border border-[var(--line)] bg-[var(--surface-2)] text-[var(--ink)] transition-colors hover:border-[var(--accent)]/50 hover:text-[var(--accent)]"
-            >
-              {isDark ? <Sun size={15} /> : <Moon size={15} />}
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-7xl space-y-5 px-4 py-6 lg:px-6">
+      <main className="mx-auto max-w-7xl space-y-5 px-3.5 py-4 sm:px-5 lg:px-6 lg:py-6">
         {/* Title & Exports */}
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -392,30 +359,30 @@ export function PriorityZones() {
               <span>Stage 4 Plantation Planner</span>
             </div>
             <h1 className="font-display mt-2 text-2xl font-semibold tracking-tight lg:text-3xl">
-              Priority Planting Zones · {placeName}
+              Plantation Zones · {placeName}
             </h1>
             <p className="mt-1 text-[12.5px] text-[var(--ink-2)]">
               Score = 40% surface heat anomaly + 30% vegetation deficit + 20% WorldPop density + 10% vulnerable sites, masked by ESA WorldCover &amp; Google Open Buildings.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 print:hidden">
+          <div className="flex flex-wrap items-center gap-2.5 print:hidden">
             <a
               href={exportUrl('csv')}
-              className="inline-flex items-center gap-1.5 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-[12px] font-medium text-[var(--ink)] transition hover:border-[var(--accent)]/50"
+              className="neo-btn inline-flex items-center gap-1.5 rounded-[12px] px-3.5 py-2 text-[12px] font-medium text-[var(--ink)]"
             >
               <Download size={13} /> Export CSV
             </a>
             <a
               href={exportUrl('geojson')}
-              className="inline-flex items-center gap-1.5 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-[12px] font-medium text-[var(--ink)] transition hover:border-[var(--accent)]/50"
+              className="neo-btn inline-flex items-center gap-1.5 rounded-[12px] px-3.5 py-2 text-[12px] font-medium text-[var(--ink)]"
             >
               <Download size={13} /> GeoJSON
             </a>
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-[12px] font-medium text-[var(--ink)] transition hover:border-[var(--accent)]/50"
+              className="neo-btn inline-flex items-center gap-1.5 rounded-[12px] px-3.5 py-2 text-[12px] font-medium text-[var(--ink)]"
             >
               <Printer size={13} /> Print brief
             </button>
@@ -468,7 +435,7 @@ export function PriorityZones() {
               type="button"
               onClick={handleUseLocation}
               disabled={locating}
-              className="inline-flex h-[42px] items-center justify-center gap-1.5 rounded-[12px] border border-[var(--line)] bg-[var(--surface-2)] px-3.5 text-[12.5px] font-medium text-[var(--ink)] transition hover:border-[var(--accent)]/50 disabled:opacity-50"
+              className="neo-btn inline-flex h-[42px] items-center justify-center gap-1.5 rounded-[12px] px-3.5 text-[12.5px] font-medium text-[var(--ink)] disabled:opacity-50"
             >
               <LocateFixed size={14} className="text-[var(--accent)]" />
               <span>{locating ? 'Locating...' : 'Use my location'}</span>
@@ -480,8 +447,8 @@ export function PriorityZones() {
                   key={rad}
                   type="button"
                   onClick={() => setRadiusKm(rad)}
-                  className={`h-[32px] rounded-[9px] px-2.5 text-[12px] font-medium transition-colors ${
-                    radiusKm === rad ? 'bg-[var(--accent)] text-[var(--on-accent)]' : 'text-[var(--ink-2)] hover:text-[var(--ink)]'
+                  className={`h-[32px] rounded-[9px] px-2.5 text-[12px] font-medium transition ${
+                    radiusKm === rad ? 'neo-btn-accent font-semibold' : 'text-[var(--ink-2)] hover:text-[var(--ink)]'
                   }`}
                 >
                   {rad} km
@@ -516,10 +483,10 @@ export function PriorityZones() {
                     setLng(city.lng)
                     setPlaceName(city.name)
                   }}
-                  className={`rounded-full border px-2.5 py-0.5 transition-colors ${
+                  className={`rounded-full px-3 py-1 text-[11px] transition ${
                     active
-                      ? 'border-[var(--accent)] bg-[var(--accent)]/15 font-semibold text-[var(--accent)]'
-                      : 'border-[var(--line)] bg-[var(--surface-2)] text-[var(--ink-2)] hover:text-[var(--ink)]'
+                      ? 'neo-btn-accent font-semibold'
+                      : 'neo-btn text-[var(--ink-2)] hover:text-[var(--ink)]'
                   }`}
                 >
                   {city.name}
@@ -530,8 +497,8 @@ export function PriorityZones() {
         </section>
 
         {/* KPI Strip */}
-        <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="explore-panel p-4">
+        <section className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="neu-card rounded-[18px] p-4">
             <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--ink-2)]">Plantable Land</div>
             <div className="mt-1 flex items-baseline gap-2">
               <span className="font-display text-2xl font-bold tabular-nums text-[var(--ink)]">
@@ -542,7 +509,7 @@ export function PriorityZones() {
             <div className="mt-1 text-[11px] text-[var(--ink-2)]">ESA WorldCover bare &amp; grass, NDVI &lt; 0.30</div>
           </div>
 
-          <div className="explore-panel p-4">
+          <div className="neu-card rounded-[18px] p-4">
             <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--ink-2)]">Estimated Trees Needed</div>
             <div className="mt-1 flex items-baseline gap-2">
               <span className="font-display text-2xl font-bold tabular-nums text-[var(--accent)]">
@@ -553,7 +520,7 @@ export function PriorityZones() {
             <div className="mt-1 text-[11px] text-[var(--ink-2)]">Estimated at ~20 m² mature canopy per tree</div>
           </div>
 
-          <div className="explore-panel p-4">
+          <div className="neu-card rounded-[18px] p-4">
             <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--ink-2)]">Top Zone Score &amp; Heat</div>
             <div className="mt-1 flex items-baseline gap-2">
               <span className="font-display text-2xl font-bold tabular-nums text-[var(--heat)]">
@@ -570,7 +537,7 @@ export function PriorityZones() {
             </div>
           </div>
 
-          <div className="explore-panel p-4">
+          <div className="neu-card rounded-[18px] p-4">
             <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--ink-2)]">Area Baseline &amp; Cooling</div>
             <div className="mt-1 flex items-baseline gap-2">
               <span className="font-display text-2xl font-bold tabular-nums text-[var(--ink)]">
@@ -590,8 +557,11 @@ export function PriorityZones() {
 
         {/* Interactive Priority Map + Selected Zone Plan Inspector */}
         {loading ? (
-          <div className="explore-panel flex h-[280px] items-center justify-center p-6 text-sm text-[var(--ink-2)]">
-            Computing ESA WorldCover plantable mask, Landsat LST heat, and H3 priority scores for {placeName}...
+          <div className="glass-panel flex h-[280px] flex-col items-center justify-center gap-3.5 p-6 text-center text-sm text-[var(--ink-2)]">
+            <div className="inset-field h-2 w-56 overflow-hidden rounded-full p-0.5">
+              <div className="chhaya-sweep-bar h-full w-24 rounded-full bg-[var(--accent)]" />
+            </div>
+            <span>Computing ESA WorldCover plantable mask, Landsat LST heat, and H3 priority scores for {placeName}...</span>
           </div>
         ) : rows.length === 0 ? (
           <div className="explore-panel flex items-center gap-3 p-6 text-sm">
@@ -639,7 +609,7 @@ export function PriorityZones() {
                         </div>
                       </div>
 
-                      <div className="shrink-0 rounded-[16px] border border-[var(--line)] bg-[var(--surface-2)] px-3.5 py-2 text-center">
+                      <div className="neu-card shrink-0 rounded-[16px] px-3.5 py-2 text-center">
                         <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--ink-2)]">Score</div>
                         <div className="font-display text-2xl font-bold tabular-nums text-[var(--heat)]">
                           {Number(selectedZone.priority_score ?? 0).toFixed(1)}
@@ -676,7 +646,7 @@ export function PriorityZones() {
                       </div>
                     </div>
 
-                    <div className="rounded-[12px] border border-[var(--line)] bg-[var(--surface-2)] p-3 text-[12px]">
+                    <div className="inset-field rounded-[14px] p-3 text-[12px]">
                       <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--ink)]">
                         <span>Scoring Factors &amp; Exposure</span>
                         {selectedGeoFeature?.properties?.population != null && (
@@ -711,7 +681,7 @@ export function PriorityZones() {
 
                   <Link
                     to={exploreLink}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-[12px] bg-[var(--accent)] px-4 py-2.5 text-[13px] font-semibold text-[var(--on-accent)] transition hover:opacity-90"
+                    className="neo-btn-accent inline-flex w-full items-center justify-center gap-2 rounded-[12px] px-4 py-2.5 text-[13px] font-semibold"
                   >
                     <span>Inspect neighborhood on Explore map</span>
                     <ArrowUpRight size={15} />
@@ -757,14 +727,14 @@ export function PriorityZones() {
                   </div>
                 ) : aiExplain ? (
                   <>
-                    <p className="rounded-[14px] border border-[var(--line)] bg-[var(--surface-2)] p-4 text-[13.5px] leading-relaxed text-[var(--ink)]">
+                    <p className="inset-field rounded-[14px] p-4 text-[13.5px] leading-relaxed text-[var(--ink)]">
                       {aiExplain.why_selected}
                     </p>
 
                     {aiExplain.key_drivers.length > 0 && (
                       <div className="grid gap-2.5 sm:grid-cols-3">
                         {aiExplain.key_drivers.map((drv, i) => (
-                          <div key={i} className="rounded-[12px] border border-[var(--line)] bg-[var(--surface)] p-3">
+                          <div key={i} className="neu-card rounded-[14px] p-3">
                             <div className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--ink-2)]">
                               {drv.factor}
                             </div>
@@ -777,7 +747,7 @@ export function PriorityZones() {
 
                     <div className="grid gap-3 md:grid-cols-2">
                       {aiExplain.action_plan.length > 0 && (
-                        <div className="rounded-[12px] border border-[var(--line)] bg-[var(--surface)] p-3.5">
+                        <div className="neu-card rounded-[14px] p-3.5">
                           <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--ink-2)]">
                             Field Implementation Steps
                           </div>
@@ -795,7 +765,7 @@ export function PriorityZones() {
                       )}
 
                       {aiExplain.recommended_species.length > 0 && (
-                        <div className="rounded-[12px] border border-[var(--line)] bg-[var(--surface)] p-3.5">
+                        <div className="neu-card rounded-[14px] p-3.5">
                           <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--ink-2)]">
                             Suggested Native Shade Species
                           </div>
@@ -820,7 +790,7 @@ export function PriorityZones() {
               </div>
 
               {/* Right: Interactive Ask CHAAYA AI Chat */}
-              <div className="flex flex-col justify-between rounded-[14px] border border-[var(--line)] bg-[var(--surface-2)] p-4 lg:col-span-5">
+              <div className="glass-panel flex flex-col justify-between p-4 lg:col-span-5">
                 <div className="space-y-3">
                   <div className="flex items-center gap-2 text-[13px] font-semibold text-[var(--ink)]">
                     <MessageSquare size={15} className="text-[var(--accent)]" />
@@ -843,7 +813,7 @@ export function PriorityZones() {
                         type="button"
                         disabled={qaAsking}
                         onClick={() => void handleAskQuestion(prompt)}
-                        className="rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-left text-[11px] text-[var(--ink-2)] transition hover:border-[var(--accent)]/50 hover:text-[var(--ink)] disabled:opacity-50"
+                        className="neo-btn rounded-full px-3 py-1 text-left text-[11px] text-[var(--ink-2)] hover:text-[var(--ink)] disabled:opacity-50"
                       >
                         {prompt}
                       </button>
@@ -895,7 +865,7 @@ export function PriorityZones() {
                   <button
                     type="submit"
                     disabled={qaAsking || !qaInput.trim()}
-                    className="inline-flex h-10 items-center gap-1.5 rounded-[10px] bg-[var(--accent)] px-3.5 text-[12.5px] font-semibold text-[var(--on-accent)] transition hover:opacity-90 disabled:opacity-50"
+                    className="neo-btn-accent inline-flex h-10 items-center gap-1.5 rounded-[10px] px-3.5 text-[12.5px] font-semibold disabled:opacity-50"
                   >
                     <Send size={13} />
                     <span>Ask</span>
@@ -960,7 +930,63 @@ export function PriorityZones() {
             </div>
           </div>
 
-          <div className="overflow-x-auto">
+          {/* Phone card view (< md) */}
+          <div className="grid gap-2.5 md:hidden">
+            {rows.map((u, idx) => {
+              const rowId = String(u.id ?? idx)
+              const active = rowId === String(selectedZone?.id ?? '')
+              return (
+                <button
+                  key={rowId}
+                  type="button"
+                  onClick={() => setSelectedId(rowId)}
+                  className={`w-full rounded-[16px] p-3.5 text-left transition ${
+                    active ? 'neu-card ring-2 ring-[var(--accent)]' : 'inset-field'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-[var(--accent)]">
+                        Rank #{String(u.rank ?? idx + 1)}
+                      </span>
+                      <div className="truncate text-[13.5px] font-semibold text-[var(--ink)]">
+                        {String(u.name ?? u.id)}
+                      </div>
+                    </div>
+                    <span className="neu-card shrink-0 rounded-[10px] px-2.5 py-1 text-[12px] font-bold tabular-nums text-[var(--heat)]">
+                      {Number(u.priority_score ?? 0).toFixed(1)}
+                    </span>
+                  </div>
+                  <div className="mt-2.5 grid grid-cols-4 gap-2 text-[11px]">
+                    <div>
+                      <span className="block text-[var(--ink-2)]">Plantable</span>
+                      <span className="font-semibold tabular-nums">{Number(u.plantable_ha ?? 0).toFixed(2)} ha</span>
+                    </div>
+                    <div>
+                      <span className="block text-[var(--ink-2)]">LST</span>
+                      <span className="font-semibold tabular-nums">
+                        {u.lst_celsius != null ? `${Number(u.lst_celsius).toFixed(1)}°C` : '--'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block text-[var(--ink-2)]">NDVI</span>
+                      <span className="font-semibold tabular-nums">
+                        {u.mean_ndvi != null ? Number(u.mean_ndvi).toFixed(2) : '--'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block text-[var(--ink-2)]">Trees</span>
+                      <span className="font-semibold tabular-nums text-[var(--accent)]">
+                        {u.trees_needed != null ? Number(u.trees_needed).toLocaleString() : '--'}
+                      </span>
+                    </div>
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-left text-[12px]">
               <thead>
                 <tr className="border-b border-[var(--line)] text-[11px] uppercase tracking-[0.06em] text-[var(--ink-2)]">

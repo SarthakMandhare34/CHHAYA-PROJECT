@@ -863,12 +863,12 @@ export function PriorityZones() {
                     value={qaInput}
                     onChange={(e) => setQaInput(e.target.value)}
                     placeholder="Ask why this area was chosen, cooling, trees..."
-                    className="inset-field h-10 flex-1 rounded-[10px] px-3 text-[12.5px] text-[var(--ink)] outline-none placeholder:text-[var(--ink-2)]/70"
+                    className="inset-field h-10 min-w-0 flex-1 rounded-[12px] px-3 text-[12.5px] text-[var(--ink)] outline-none placeholder:text-[var(--ink-2)]/70"
                   />
                   <button
                     type="submit"
                     disabled={qaAsking || !qaInput.trim()}
-                    className="neo-btn-accent inline-flex h-10 items-center gap-1.5 rounded-[10px] px-3.5 text-[12.5px] font-semibold disabled:opacity-50"
+                    className="neo-btn-accent inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[12px] px-3.5 text-[12.5px] font-semibold disabled:opacity-50"
                   >
                     <Send size={13} />
                     <span>Ask</span>

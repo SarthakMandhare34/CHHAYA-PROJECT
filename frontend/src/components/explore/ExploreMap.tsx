@@ -1855,47 +1855,8 @@ export default function ExploreMap({
         {formatHoverLiveText(hoverState, fallbackAreaLabel)}
       </div>
 
-      {/* Top-centre MapToolbar (desktop/tablet) */}
-      <div className="pointer-events-none absolute inset-x-0 top-4 z-20 hidden justify-center px-4 md:flex">
-        <div className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-[18px] border border-[var(--line)] bg-[var(--surface)] p-1.5 shadow-[0_10px_30px_-6px_rgba(16,40,42,0.2)]">
-          <SegmentedControl
-            ariaLabel="Map dimension"
-            size="sm"
-            value={mode3D ? '3D' : '2D'}
-            onChange={(v) => onChangeMode3D(v === '3D')}
-            options={[
-              { value: '2D', label: '2D' },
-              { value: '3D', label: '3D' },
-            ]}
-          />
-          <SegmentedControl
-            ariaLabel="Analysis period"
-            size="sm"
-            value={period}
-            onChange={onChangePeriod}
-            options={periodOptions}
-          />
-          <SegmentedControl
-            ariaLabel="Basemap style"
-            size="sm"
-            value={basemap}
-            onChange={setBasemap}
-            options={[
-              { value: 'light', label: 'Light' },
-              { value: 'street', label: 'Street' },
-              { value: 'satellite', label: 'Satellite' },
-            ]}
-          />
-        </div>
-      </div>
-
-      {/* Active fill layer + animated updating/COG status chips */}
-      <div className="pointer-events-none absolute left-1/2 top-20 z-20 hidden -translate-x-1/2 flex-col items-center gap-1.5 md:flex">
-        {focus && (showLst || showNdvi || showPriority) && (
-          <span className="font-ibm rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-1 text-[11px] font-medium text-[var(--ink-2)] shadow-sm">
-            Showing: {showLst ? 'Temperature' : showNdvi ? 'NDVI vegetation' : 'Priority zones'}
-          </span>
-        )}
+      {/* Animated updating/COG status chips */}
+      <div className="pointer-events-none absolute left-1/2 top-4 z-20 hidden -translate-x-1/2 flex-col items-center gap-1.5 md:flex">
         {(isLoadingOverlay || loadingData) && (
           <div className="font-ibm relative overflow-hidden rounded-full border border-[var(--accent)]/40 bg-[var(--surface)]/95 px-3.5 py-1.5 text-[11px] font-medium text-[var(--accent)] shadow-md backdrop-blur-sm">
             <div className="flex items-center gap-2">

@@ -166,6 +166,7 @@ export function Explore() {
   const initialFocus = useMemo(() => parseInitialFocus(searchParams) ?? readSavedLocation(), []) // URL or saved location once on mount
 
   const [focus, setFocus] = useState<MapFocusPoint | null>(initialFocus)
+  const [userSelectedLocation, setUserSelectedLocation] = useState<boolean>(() => Boolean(parseInitialFocus(searchParams)))
   const [locationStatus, setLocationStatus] = useState<LocationStatus>(() =>
     initialFocus ? (parseInitialFocus(searchParams) ? 'manual' : 'available') : 'initializing',
   )
@@ -341,6 +342,7 @@ export function Explore() {
       setAvailablePeriods(validPeriods)
       setPeriod((prev) => (validPeriods.includes(String(prev).toLowerCase()) ? prev : (validPeriods[0] as Season)))
       setLocationStatus(options?.source === 'gps' ? 'available' : 'manual')
+      setUserSelectedLocation(true)
       setFocus({
         lat: roundedLat,
         lng: roundedLng,
@@ -535,9 +537,9 @@ export function Explore() {
     return () => ctrl.abort()
   }, [focus?.lat, focus?.lng, focus?.radiusKm, period])
 
-  // Fetch Plantation Sustainability Score & Cooling Alternatives for the focused area
+  // Fetch Plantation Sustainability Score only after user selects a city/location or a priority zone
   useEffect(() => {
-    if (!focus) {
+    if (!focus || (!userSelectedLocation && !selectedUnit)) {
       setCoolingRecs(null)
       setLoadingSustainability(false)
       return
@@ -551,6 +553,7 @@ export function Explore() {
         radiusKm: focus.radiusKm,
         period: String(period).toLowerCase(),
         name: focus.name,
+        zone: selectedUnit ? (selectedUnit.properties as unknown as Record<string, unknown>) : null,
       },
       ctrl.signal,
     )
@@ -564,7 +567,7 @@ export function Explore() {
         if (!ctrl.signal.aborted) setLoadingSustainability(false)
       })
     return () => ctrl.abort()
-  }, [focus?.lat, focus?.lng, focus?.radiusKm, focus?.name, period])
+  }, [focus?.lat, focus?.lng, focus?.radiusKm, focus?.name, period, userSelectedLocation, selectedUnit])
 
   // Lazy-load secondary tab telemetry without self-aborting concurrent requests
   useEffect(() => {
@@ -1003,70 +1006,77 @@ export function Explore() {
                 )}
               </div>
 
-              {/* Plantation Sustainability Score Card */}
-              <div className="inset-field space-y-2 rounded-[16px] p-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-2)]">
-                    Plantation Sustainability
-                  </span>
-                  {coolingRecs && (
-                    <span
-                      className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
-                        coolingRecs.plantation_suitability_score >= 65
-                          ? 'border-[var(--accent)]/35 bg-[var(--accent)]/12 text-[var(--accent)]'
-                          : coolingRecs.plantation_suitability_score >= 40
-                            ? 'border-amber-500/35 bg-amber-500/12 text-amber-700 dark:text-amber-300'
-                            : 'border-[var(--heat)]/35 bg-[var(--heat)]/12 text-[var(--heat)]'
-                      }`}
-                    >
-                      {coolingRecs.plantation_suitability_score >= 65
-                        ? 'Sustainable'
-                        : coolingRecs.plantation_suitability_score >= 40
-                          ? 'Constrained'
-                          : 'Use Alternatives'}
+              {/* Plantation Sustainability Score Card (shown only after city or zone selection) */}
+              {(userSelectedLocation || selectedUnit) ? (
+                <div className="inset-field space-y-2 rounded-[16px] p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-2)]">
+                      {selectedUnit ? `Sustainability · ${selectedUnit.properties.name}` : 'Plantation Sustainability'}
                     </span>
+                    {coolingRecs && (
+                      <span
+                        className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                          coolingRecs.plantation_suitability_score >= 65
+                            ? 'border-[var(--accent)]/35 bg-[var(--accent)]/12 text-[var(--accent)]'
+                            : coolingRecs.plantation_suitability_score >= 40
+                              ? 'border-amber-500/35 bg-amber-500/12 text-amber-700 dark:text-amber-300'
+                              : 'border-[var(--heat)]/35 bg-[var(--heat)]/12 text-[var(--heat)]'
+                        }`}
+                      >
+                        {coolingRecs.plantation_suitability_score >= 65
+                          ? 'Sustainable'
+                          : coolingRecs.plantation_suitability_score >= 40
+                            ? 'Constrained'
+                            : 'Use Alternatives'}
+                      </span>
+                    )}
+                  </div>
+
+                  {loadingSustainability && !coolingRecs ? (
+                    <div className="space-y-1.5">
+                      <div className="h-4 w-24 animate-pulse rounded bg-[var(--line)]/50" />
+                      <div className="h-3 w-full animate-pulse rounded bg-[var(--line)]/40" />
+                    </div>
+                  ) : coolingRecs ? (
+                    <>
+                      <div className="flex items-baseline justify-between gap-2">
+                        <div className="text-xl font-bold tabular-nums text-[var(--ink)]">
+                          {coolingRecs.plantation_suitability_score}
+                          <span className="text-[11.5px] font-normal text-[var(--ink-2)]"> / 100</span>
+                        </div>
+                        <span className="text-[10.5px] tabular-nums text-[var(--ink-2)]">
+                          {coolingRecs.measured_inputs.open_spaces.plantable_ha.toFixed(1)} ha open
+                          {coolingRecs.measured_inputs.land_cover.built_up_pct != null
+                            ? ` · ${coolingRecs.measured_inputs.land_cover.built_up_pct.toFixed(0)}% built`
+                            : ''}
+                        </span>
+                      </div>
+                      <p className="text-[11px] leading-snug text-[var(--ink-2)]">
+                        {coolingRecs.plantation_suitability_score >= 65
+                          ? 'Suitable for ground-level tree plantation based on unbuilt land & moisture.'
+                          : coolingRecs.plantation_suitability_score >= 40
+                            ? 'Partially suitable; pair targeted tree planting with cool roofs or shade corridors.'
+                            : 'Limited ground space for planting — prioritize cool roofs, rooftop gardens & shade corridors.'}
+                      </p>
+                      <Link
+                        to={`/priority-zones?lat=${focus.lat.toFixed(4)}&lng=${focus.lng.toFixed(4)}&r=${focus.radiusKm}&period=${encodeURIComponent(String(period).toLowerCase())}${focus.name ? `&name=${encodeURIComponent(focus.name)}` : ''}#ai-cooling-recommendations`}
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--accent)] hover:underline"
+                      >
+                        <Sparkles size={11} />
+                        <span>View AI cooling alternatives</span>
+                        <ChevronRight size={12} />
+                      </Link>
+                    </>
+                  ) : (
+                    <p className="text-[11px] text-[var(--ink-2)]">Suitability assessment unavailable for this area.</p>
                   )}
                 </div>
-
-                {loadingSustainability && !coolingRecs ? (
-                  <div className="space-y-1.5">
-                    <div className="h-4 w-24 animate-pulse rounded bg-[var(--line)]/50" />
-                    <div className="h-3 w-full animate-pulse rounded bg-[var(--line)]/40" />
-                  </div>
-                ) : coolingRecs ? (
-                  <>
-                    <div className="flex items-baseline justify-between gap-2">
-                      <div className="text-xl font-bold tabular-nums text-[var(--ink)]">
-                        {coolingRecs.plantation_suitability_score}
-                        <span className="text-[11.5px] font-normal text-[var(--ink-2)]"> / 100</span>
-                      </div>
-                      <span className="text-[10.5px] tabular-nums text-[var(--ink-2)]">
-                        {coolingRecs.measured_inputs.open_spaces.plantable_ha.toFixed(1)} ha open
-                        {coolingRecs.measured_inputs.land_cover.built_up_pct != null
-                          ? ` · ${coolingRecs.measured_inputs.land_cover.built_up_pct.toFixed(0)}% built`
-                          : ''}
-                      </span>
-                    </div>
-                    <p className="text-[11px] leading-snug text-[var(--ink-2)]">
-                      {coolingRecs.plantation_suitability_score >= 65
-                        ? 'Suitable for ground-level tree plantation based on unbuilt land & moisture.'
-                        : coolingRecs.plantation_suitability_score >= 40
-                          ? 'Partially suitable; pair targeted tree planting with cool roofs or shade corridors.'
-                          : 'Limited ground space for planting — prioritize cool roofs, rooftop gardens & shade corridors.'}
-                    </p>
-                    <Link
-                      to={`/priority-zones?lat=${focus.lat.toFixed(4)}&lng=${focus.lng.toFixed(4)}&r=${focus.radiusKm}&period=${encodeURIComponent(String(period).toLowerCase())}${focus.name ? `&name=${encodeURIComponent(focus.name)}` : ''}#ai-cooling-recommendations`}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--accent)] hover:underline"
-                    >
-                      <Sparkles size={11} />
-                      <span>View AI cooling alternatives</span>
-                      <ChevronRight size={12} />
-                    </Link>
-                  </>
-                ) : (
-                  <p className="text-[11px] text-[var(--ink-2)]">Suitability assessment unavailable for this area.</p>
-                )}
-              </div>
+              ) : (
+                <div className="inset-field rounded-[14px] p-3 text-[11.5px] text-[var(--ink-2)]">
+                  Search a city, click on the map, or select a priority zone to view its{' '}
+                  <strong className="text-[var(--ink)]">Plantation Sustainability</strong> score.
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-2.5">
                 <StatCard
@@ -1287,6 +1297,25 @@ export function Explore() {
 
           {activeTab === 'priority' && (
             <div className="space-y-3">
+              {selectedUnit && coolingRecs && (
+                <div className="inset-field space-y-1.5 rounded-[14px] p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-[11px] font-semibold text-[var(--ink)]">
+                      {selectedUnit.properties.name} · Sustainability
+                    </span>
+                    <span className="text-[11px] font-bold tabular-nums text-[var(--accent)]">
+                      {coolingRecs.plantation_suitability_score}/100
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[var(--ink-2)]">
+                    {coolingRecs.plantation_suitability_score >= 65
+                      ? 'Sustainable for ground plantation.'
+                      : coolingRecs.plantation_suitability_score >= 40
+                        ? 'Moderately constrained — combine with cool roofs/shade.'
+                        : 'Limited ground space — prioritize alternative cooling.'}
+                  </p>
+                </div>
+              )}
               {priorityItems.length > 0 ? (
                 <RankedList items={priorityItems} onSelect={(id) => {
                   const found = units.find((u) => u.properties.id === id)
@@ -1690,7 +1719,7 @@ export function Explore() {
       {/* Desktop Left Panel: Place + Layers */}
       <aside
         aria-label="Place and layers"
-        className="explore-panel fixed bottom-5 left-5 top-[92px] z-20 hidden w-[344px] flex-col overflow-hidden rounded-[22px] lg:flex"
+        className="explore-panel fixed bottom-5 left-4 top-[88px] z-20 hidden w-[clamp(292px,25vw,348px)] flex-col overflow-hidden rounded-[24px] lg:flex xl:left-5 xl:top-[92px]"
       >
         <div className="flex-1 space-y-4 overflow-y-auto p-4">
           {/* Place Block */}
@@ -1922,13 +1951,13 @@ export function Explore() {
       {/* Desktop Right Panel (xl+) */}
       <aside
         aria-label="Area analysis"
-        className="explore-panel fixed bottom-5 right-5 top-[92px] z-20 hidden w-[344px] flex-col overflow-hidden rounded-[22px] xl:flex"
+        className="explore-panel fixed bottom-5 right-5 top-[92px] z-20 hidden w-[clamp(308px,25vw,356px)] flex-col overflow-hidden rounded-[24px] xl:flex"
       >
         {renderRightPanelContent()}
       </aside>
 
       {/* Tablet toggle pill & drawer (lg..xl) */}
-      <div className="fixed right-5 top-[92px] z-20 hidden lg:block xl:hidden">
+      <div className="fixed right-4 top-[88px] z-20 hidden lg:block xl:hidden">
         <NeoButton onClick={() => setTabletRightDrawerOpen((v) => !v)}>
           <Activity size={14} />
           <span>{tabletRightDrawerOpen ? 'Hide insights' : 'Area insights'}</span>
@@ -1936,7 +1965,7 @@ export function Explore() {
       </div>
 
       {tabletRightDrawerOpen && (
-        <aside className="explore-panel fixed bottom-5 right-5 top-[142px] z-30 flex w-[344px] flex-col overflow-hidden rounded-[22px] xl:hidden">
+        <aside className="explore-panel fixed bottom-5 right-4 top-[140px] z-30 flex w-[min(344px,calc(100vw-2rem))] flex-col overflow-hidden rounded-[24px] xl:hidden">
           {renderRightPanelContent()}
         </aside>
       )}
@@ -1950,9 +1979,9 @@ export function Explore() {
 
       {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 bg-black/40 lg:hidden" onClick={() => setMobileMenuOpen(false)}>
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs lg:hidden" onClick={() => setMobileMenuOpen(false)}>
           <div
-            className="explore-panel flex h-full w-72 flex-col justify-between p-5"
+            className="explore-panel flex h-full w-[min(18.5rem,calc(100vw-2.5rem))] flex-col justify-between rounded-r-[24px] p-5"
             onClick={(e) => e.stopPropagation()}
           >
             <div>

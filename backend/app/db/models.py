@@ -214,3 +214,101 @@ class CollaborationRequest(Base):
     )
 
     organisation: Mapped["Organisation"] = relationship(back_populates="collaboration_requests")
+
+
+class FieldProject(Base):
+    __tablename__ = "field_projects"
+
+    project_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    organisation_id: Mapped[str] = mapped_column(
+        ForeignKey("organisations.organisation_id", ondelete="CASCADE"), index=True
+    )
+    collaboration_request_id: Mapped[str | None] = mapped_column(
+        ForeignKey("collaboration_requests.request_id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    project_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    location: Mapped[str] = mapped_column(String(256), nullable=False)
+    assigned_area_ha: Mapped[float] = mapped_column(Float, nullable=False)
+    target_trees: Mapped[int] = mapped_column(Integer, nullable=False)
+    start_date: Mapped[str] = mapped_column(String(32), nullable=False)
+    expected_completion_date: Mapped[str] = mapped_column(String(32), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    submission_token_hash: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
+    token_revoked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+
+    zones: Mapped[list["FieldZone"]] = relationship(back_populates="project", cascade="all, delete-orphan")
+    updates: Mapped[list["FieldUpdate"]] = relationship(back_populates="project", cascade="all, delete-orphan")
+    survival_checks: Mapped[list["SurvivalCheck"]] = relationship(
+        back_populates="project", cascade="all, delete-orphan"
+    )
+
+
+class FieldZone(Base):
+    __tablename__ = "field_zones"
+
+    zone_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    project_id: Mapped[str] = mapped_column(
+        ForeignKey("field_projects.project_id", ondelete="CASCADE"), index=True
+    )
+    zone_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    assigned_area_ha: Mapped[float] = mapped_column(Float, nullable=False)
+    target_trees: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+
+    project: Mapped["FieldProject"] = relationship(back_populates="zones")
+    updates: Mapped[list["FieldUpdate"]] = relationship(back_populates="zone", cascade="all, delete-orphan")
+    survival_checks: Mapped[list["SurvivalCheck"]] = relationship(
+        back_populates="zone", cascade="all, delete-orphan"
+    )
+
+
+class FieldUpdate(Base):
+    __tablename__ = "field_updates"
+
+    update_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    project_id: Mapped[str] = mapped_column(
+        ForeignKey("field_projects.project_id", ondelete="CASCADE"), index=True
+    )
+    zone_id: Mapped[str] = mapped_column(
+        ForeignKey("field_zones.zone_id", ondelete="CASCADE"), index=True
+    )
+    trees_planted: Mapped[int] = mapped_column(Integer, nullable=False)
+    plantation_date: Mapped[str] = mapped_column(String(32), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    photograph_path: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    review_status: Mapped[str] = mapped_column(String(32), nullable=False, default="Submitted", index=True)
+    submitted_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+
+    project: Mapped["FieldProject"] = relationship(back_populates="updates")
+    zone: Mapped["FieldZone"] = relationship(back_populates="updates")
+
+
+class SurvivalCheck(Base):
+    __tablename__ = "survival_checks"
+
+    check_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    project_id: Mapped[str] = mapped_column(
+        ForeignKey("field_projects.project_id", ondelete="CASCADE"), index=True
+    )
+    zone_id: Mapped[str | None] = mapped_column(
+        ForeignKey("field_zones.zone_id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    original_trees_planted: Mapped[int] = mapped_column(Integer, nullable=False)
+    surviving_trees: Mapped[int] = mapped_column(Integer, nullable=False)
+    survival_pct: Mapped[float] = mapped_column(Float, nullable=False)
+    follow_up_date: Mapped[str] = mapped_column(String(32), nullable=False)
+    photograph_path: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    submitted_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+
+    project: Mapped["FieldProject"] = relationship(back_populates="survival_checks")
+    zone: Mapped["FieldZone | None"] = relationship(back_populates="survival_checks")

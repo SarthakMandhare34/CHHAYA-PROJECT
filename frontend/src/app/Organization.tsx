@@ -888,7 +888,7 @@ export function Organization() {
             role="dialog"
             aria-modal="true"
             aria-label="Contact organisation"
-            className="explore-panel w-full max-w-md space-y-4 rounded-t-[24px] p-5 sm:rounded-[24px] sm:p-6"
+            className="glass-sheet w-full max-w-md space-y-4 rounded-t-[28px] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-[28px] sm:p-6"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
@@ -915,15 +915,15 @@ export function Organization() {
                 <div className="flex items-center gap-2">
                   <a
                     href={buildMailtoHref(contactOrg, carriedLocation) || '#'}
-                    className="neo-btn-accent flex flex-1 items-center justify-center gap-2 rounded-[12px] px-4 py-2.5 text-[13px] font-semibold"
+                    className="neo-btn-accent flex min-w-0 flex-1 items-center justify-center gap-2 rounded-[12px] px-4 py-2.5 text-[13px] font-semibold"
                   >
-                    <Mail size={15} />
-                    <span>Email ({contactOrg.valid_email})</span>
+                    <Mail size={15} className="shrink-0" />
+                    <span className="truncate">Email ({contactOrg.valid_email})</span>
                   </a>
                   <button
                     type="button"
                     onClick={() => void handleCopy('email', contactOrg.valid_email!)}
-                    className="neo-btn inline-flex h-[42px] items-center gap-1 rounded-[12px] px-3 text-[12px] font-medium"
+                    className="neo-btn inline-flex h-[42px] shrink-0 items-center gap-1 rounded-[12px] px-3 text-[12px] font-medium"
                   >
                     {copiedField === 'email' ? <Check size={14} className="text-[var(--accent)]" /> : <Copy size={14} />}
                     <span>{copiedField === 'email' ? 'Copied' : 'Copy'}</span>
@@ -935,15 +935,15 @@ export function Organization() {
                 <div className="flex items-center gap-2">
                   <a
                     href={formatTelHref(contactOrg.phone) || '#'}
-                    className="neo-btn flex flex-1 items-center justify-center gap-2 rounded-[12px] px-4 py-2.5 text-[13px] font-semibold text-[var(--ink)]"
+                    className="neo-btn flex min-w-0 flex-1 items-center justify-center gap-2 rounded-[12px] px-4 py-2.5 text-[13px] font-semibold text-[var(--ink)]"
                   >
-                    <Phone size={15} className="text-[var(--accent)]" />
-                    <span>Call ({contactOrg.phone})</span>
+                    <Phone size={15} className="shrink-0 text-[var(--accent)]" />
+                    <span className="truncate">Call ({contactOrg.phone})</span>
                   </a>
                   <button
                     type="button"
                     onClick={() => void handleCopy('phone', contactOrg.phone!)}
-                    className="neo-btn inline-flex h-[42px] items-center gap-1 rounded-[12px] px-3 text-[12px] font-medium"
+                    className="neo-btn inline-flex h-[42px] shrink-0 items-center gap-1 rounded-[12px] px-3 text-[12px] font-medium"
                   >
                     {copiedField === 'phone' ? <Check size={14} className="text-[var(--accent)]" /> : <Copy size={14} />}
                     <span>{copiedField === 'phone' ? 'Copied' : 'Copy'}</span>
@@ -992,7 +992,7 @@ export function Organization() {
             role="dialog"
             aria-modal="true"
             aria-label="Start a Collaboration"
-            className="explore-panel max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-[24px] p-5 sm:rounded-[24px] sm:p-6"
+            className="glass-sheet max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-[28px] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-[28px] sm:p-6"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3 border-b border-[var(--line)] pb-3.5">

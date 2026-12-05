@@ -161,3 +161,56 @@ class MonthlyTrend(Base):
     lst_mean: Mapped[float | None] = mapped_column(Float, nullable=True)
     confidence: Mapped[str] = mapped_column(String(32), default="medium")
     data_source: Mapped[str] = mapped_column(String(64), default="modis+s2")
+
+
+class Organisation(Base):
+    __tablename__ = "organisations"
+
+    organisation_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    organisation_name: Mapped[str] = mapped_column(String(256), nullable=False, index=True)
+    organisation_type: Mapped[str] = mapped_column(String(64), nullable=False, default="NGO / Social Group", index=True)
+    chairman_or_ceo: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    contact_person: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    address: Mapped[str | None] = mapped_column(Text, nullable=True)
+    district: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
+    phone: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    email: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    website: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    work_area: Mapped[str | None] = mapped_column(Text, nullable=True)
+    work_categories: Mapped[list] = mapped_column(JSON, default=list)
+    bmc_association: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    ward_department: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    source_url: Mapped[str] = mapped_column(String(512), nullable=False)
+    source_page: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    last_verified: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+
+    collaboration_requests: Mapped[list["CollaborationRequest"]] = relationship(
+        back_populates="organisation", cascade="all, delete-orphan"
+    )
+
+
+class CollaborationRequest(Base):
+    __tablename__ = "collaboration_requests"
+
+    request_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    organisation_id: Mapped[str] = mapped_column(
+        ForeignKey("organisations.organisation_id", ondelete="CASCADE"), index=True
+    )
+    project_name: Mapped[str] = mapped_column(String(128), nullable=False, default="CHHAYA")
+    project_location: Mapped[str] = mapped_column(String(256), nullable=False)
+    activity_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    user_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    user_email: Mapped[str] = mapped_column(String(256), nullable=False)
+    contact_number: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    request_status: Mapped[str] = mapped_column(String(32), nullable=False, default="Pending")
+    email_status: Mapped[str] = mapped_column(String(64), nullable=False, default="not_sent")
+    email_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+
+    organisation: Mapped["Organisation"] = relationship(back_populates="collaboration_requests")

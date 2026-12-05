@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=IBM+Plex+Sans:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@700;800&display=swap');
 @import 'tailwindcss';
 
 @custom-variant dark (&:where(.dark, .dark *));
@@ -40,6 +39,7 @@
 
   body {
     min-width: 320px;
+    overflow-x: clip;
     background-color: var(--bg-page);
     color: var(--text-primary);
     font-family: 'Manrope', sans-serif;
@@ -516,32 +516,98 @@
   font-family: 'IBM Plex Sans', sans-serif;
 }
 
+.chhaya-app-bg {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(62% 48% at 12% 6%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 72%),
+    radial-gradient(52% 44% at 88% 82%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 74%),
+    radial-gradient(45% 40% at 50% 35%, color-mix(in srgb, var(--surface-2) 55%, transparent), transparent 80%);
+  background-attachment: fixed;
+}
+
+.glass-bar {
+  background-color: color-mix(in srgb, var(--surface) 74%, transparent);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 8px 28px -8px rgba(16, 40, 42, 0.14);
+}
+
+.dark .glass-bar,
+[data-theme='dark'] .glass-bar {
+  background-color: color-mix(in srgb, var(--surface) 68%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(187, 248, 214, 0.12),
+    0 10px 30px -8px rgba(2, 8, 10, 0.52);
+}
+
+.glass-panel {
+  background-color: color-mix(in srgb, var(--surface) 76%, transparent);
+  backdrop-filter: blur(14px) saturate(135%);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+  border: 1px solid color-mix(in srgb, var(--line) 82%, transparent);
+  border-radius: 20px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    0 14px 34px -8px rgba(16, 40, 42, 0.16);
+}
+
+.dark .glass-panel,
+[data-theme='dark'] .glass-panel {
+  background-color: color-mix(in srgb, var(--surface) 66%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(187, 248, 214, 0.14),
+    0 16px 38px -8px rgba(2, 8, 10, 0.58);
+}
+
 .explore-panel {
-  background-color: var(--surface);
-  border: 1px solid var(--line);
+  background-color: color-mix(in srgb, var(--surface) 84%, transparent);
+  backdrop-filter: blur(12px) saturate(130%);
+  -webkit-backdrop-filter: blur(12px) saturate(130%);
+  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
   border-radius: 22px;
-  box-shadow: 0 10px 30px -6px rgba(16, 40, 42, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    0 12px 30px -8px rgba(16, 40, 42, 0.15);
 }
 
 .dark .explore-panel,
 [data-theme='dark'] .explore-panel {
-  box-shadow: 0 10px 30px -6px rgba(2, 8, 10, 0.55);
+  background-color: color-mix(in srgb, var(--surface) 74%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(187, 248, 214, 0.12),
+    0 14px 34px -8px rgba(2, 8, 10, 0.58);
 }
 
 .neo-btn {
-  border: 1px solid var(--line);
+  background-color: var(--surface-2);
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
   box-shadow:
-    -4px -4px 8px var(--neo-light),
-    4px 4px 8px var(--neo-dark);
+    -4px -4px 9px var(--neo-light),
+    4px 4px 10px var(--neo-dark),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
   transition:
-    transform 140ms ease,
-    box-shadow 140ms ease,
-    background-color 140ms ease,
-    opacity 140ms ease;
+    transform 150ms ease,
+    box-shadow 150ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    opacity 150ms ease;
+}
+
+.dark .neo-btn,
+[data-theme='dark'] .neo-btn {
+  box-shadow:
+    -3px -3px 8px var(--neo-light),
+    4px 4px 10px var(--neo-dark),
+    inset 0 1px 0 rgba(187, 248, 214, 0.1);
 }
 
 .neo-btn:hover:not(:disabled) {
   transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
 }
 
 .neo-btn:active:not(:disabled) {
@@ -551,7 +617,34 @@
     inset 3px 3px 6px var(--neo-dark);
 }
 
+.neo-btn-accent {
+  background-color: var(--accent);
+  color: var(--on-accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 65%, #ffffff);
+  box-shadow:
+    -3px -3px 8px var(--neo-light),
+    4px 4px 10px var(--neo-dark),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease,
+    filter 150ms ease;
+}
+
+.neo-btn-accent:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.04);
+}
+
+.neo-btn-accent:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow:
+    inset 3px 3px 8px rgba(2, 8, 10, 0.35),
+    inset -2px -2px 6px rgba(255, 255, 255, 0.25);
+}
+
 .neo-btn:focus-visible,
+.neo-btn-accent:focus-visible,
 .explore-focus:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -559,10 +652,67 @@
 
 .inset-field {
   background-color: var(--surface-2);
-  border: 1px solid var(--line);
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
   box-shadow:
-    inset -3px -3px 6px var(--neo-light),
-    inset 3px 3px 6px var(--neo-dark);
+    inset -3px -3px 7px var(--neo-light),
+    inset 3px 3px 7px var(--neo-dark);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.inset-field:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 65%, var(--line));
+  box-shadow:
+    inset -3px -3px 7px var(--neo-light),
+    inset 3px 3px 7px var(--neo-dark),
+    0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+@media (max-width: 767px) {
+  .glass-bar,
+  .glass-panel,
+  .explore-panel {
+    backdrop-filter: blur(8px) saturate(125%);
+    -webkit-backdrop-filter: blur(8px) saturate(125%);
+  }
+
+  .neo-btn,
+  .neo-btn-accent {
+    box-shadow:
+      -2px -2px 5px var(--neo-light),
+      2px 2px 6px var(--neo-dark);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass-bar,
+  .glass-panel,
+  .explore-panel {
+    background-color: var(--surface);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .glass-bar,
+  .glass-panel,
+  .explore-panel,
+  .neo-btn,
+  .neo-btn-accent,
+  .neu-card,
+  .inset-field {
+    box-shadow: none;
+    border-width: 2px;
+  }
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

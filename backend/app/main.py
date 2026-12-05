@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 import logging
 import logging.handlers
 from pathlib import Path
@@ -9,8 +10,11 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 
 from app.api.v1.local_routes import router as local_router
+from app.api.v1.org_routes import router as org_router
 from app.api.v1.routes import router as v1_router
 from app.config import get_settings
+from app.pipeline.gee_client import get_ee_status, init_ee
+from app.scripts.import_ngos import ensure_organisations_seeded
 
 settings = get_settings()
 
@@ -31,12 +35,30 @@ _timing_logger.propagate = False
 
 limiter = Limiter(key_func=get_remote_address, default_limits=["120/minute"])
 
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    startup_logger = logging.getLogger(__name__)
+    try:
+        ensure_organisations_seeded()
+    except Exception as exc:
+        startup_logger.warning("Organisation directory auto-seed skipped: %s", exc)
+    try:
+        init_ee()
+    except Exception as exc:
+        startup_logger.warning("GEE startup check: %s", exc)
+    startup_logger.info("CHHAYA startup diagnostics — GEE status: %s", get_ee_status())
+    yield
+    startup_logger.info("CHHAYA backend shutting down cleanly.")
+
+
 app = FastAPI(
     title="CHHAYA Geospatial API",
     version="0.1.0",
     description="Urban heat and greenery assistant — location-centred NDVI and temperature analysis",
     docs_url="/docs",
     openapi_url="/openapi.json",
+    lifespan=lifespan,
 )
 
 app.state.limiter = limiter
@@ -52,6 +74,7 @@ app.add_middleware(
 
 app.include_router(v1_router)
 app.include_router(local_router)
+app.include_router(org_router)
 
 
 @app.get("/")

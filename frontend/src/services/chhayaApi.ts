@@ -8,6 +8,67 @@ import type {
 
 const API_BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') || ''
 
+const _inflightJsonRequests = new Map<string, Promise<unknown>>()
+const _shortCache = new Map<string, { expiresAt: number; data: unknown }>()
+
+async function fetchJsonDeduped<T>(
+  url: string,
+  options: { signal?: AbortSignal; ttlMs?: number; timeoutMs?: number } = {},
+): Promise<T> {
+  const { signal, ttlMs = 0, timeoutMs = 45_000 } = options
+
+  if (ttlMs > 0) {
+    const cached = _shortCache.get(url)
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.data as T
+    }
+  }
+
+  let inFlight = _inflightJsonRequests.get(url) as Promise<T> | undefined
+  if (!inFlight) {
+    inFlight = (async () => {
+      const timeoutCtrl = new AbortController()
+      const timer = window.setTimeout(() => timeoutCtrl.abort(), timeoutMs)
+      try {
+        const res = await fetch(url, { signal: timeoutCtrl.signal })
+        if (!res.ok) {
+          const err = (await res.json().catch(() => ({}))) as { detail?: { message?: string } | string }
+          const msg = typeof err.detail === 'string' ? err.detail : err.detail?.message
+          throw new Error(msg || `Request failed (${res.status})`)
+        }
+        const json = (await res.json()) as T
+        if (ttlMs > 0) {
+          _shortCache.set(url, { expiresAt: Date.now() + ttlMs, data: json })
+        }
+        return json
+      } finally {
+        window.clearTimeout(timer)
+        _inflightJsonRequests.delete(url)
+      }
+    })()
+    _inflightJsonRequests.set(url, inFlight)
+  }
+
+  if (!signal) return inFlight
+  if (signal.aborted) {
+    throw new DOMException('Aborted', 'AbortError')
+  }
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(new DOMException('Aborted', 'AbortError'))
+    signal.addEventListener('abort', onAbort, { once: true })
+    inFlight!.then(
+      (val) => {
+        signal.removeEventListener('abort', onAbort)
+        resolve(val)
+      },
+      (err) => {
+        signal.removeEventListener('abort', onAbort)
+        reject(err)
+      },
+    )
+  })
+}
+
 export interface SearchLocationResult {
   name: string
   display_name: string
@@ -153,13 +214,11 @@ export async function fetchLocalSummary(
     period: period.toLowerCase(),
   })
   if (name) params.set('name', name)
-  const res = await fetch(`${API_BASE}/api/v1/local/summary?${params.toString()}`, { signal })
-  if (!res.ok) {
-    const err = (await res.json().catch(() => ({}))) as { detail?: { message?: string } | string }
-    const msg = typeof err.detail === 'string' ? err.detail : err.detail?.message
-    throw new Error(msg || `Failed to load summary (${res.status})`)
-  }
-  return (await res.json()) as LocalSummaryData
+  return fetchJsonDeduped<LocalSummaryData>(`${API_BASE}/api/v1/local/summary?${params.toString()}`, {
+    signal,
+    ttlMs: 30_000,
+    timeoutMs: 45_000,
+  })
 }
 
 export async function fetchLocalUnits(
@@ -179,13 +238,11 @@ export async function fetchLocalUnits(
   })
   if (name) params.set('name', name)
   if (lang && lang !== 'en') params.set('lang', lang)
-  const res = await fetch(`${API_BASE}/api/v1/local/units?${params.toString()}`, { signal })
-  if (!res.ok) {
-    const err = (await res.json().catch(() => ({}))) as { detail?: { message?: string } | string }
-    const msg = typeof err.detail === 'string' ? err.detail : err.detail?.message
-    throw new Error(msg || `Failed to load H3 units (${res.status})`)
-  }
-  return (await res.json()) as UnitsGeoJSON
+  return fetchJsonDeduped<UnitsGeoJSON>(`${API_BASE}/api/v1/local/units?${params.toString()}`, {
+    signal,
+    ttlMs: 30_000,
+    timeoutMs: 45_000,
+  })
 }
 
 export async function fetchLocalHotspots(
@@ -710,4 +767,152 @@ export async function fetchTileMetrics(signal?: AbortSignal): Promise<TileMetric
   } catch {
     return null
   }
+}
+
+export interface OrganisationRecord {
+  organisation_id: string
+  organisation_name: string
+  organisation_type: string
+  chairman_or_ceo: string | null
+  contact_person: string | null
+  address: string | null
+  district: string | null
+  phone: string | null
+  email: string | null
+  valid_email: string | null
+  website: string | null
+  work_area: string | null
+  work_categories: string[]
+  bmc_association: string | null
+  ward_department: string | null
+  source_url: string
+  source_page: number | null
+  last_verified: string | null
+}
+
+export interface OrganisationListResponse {
+  items: OrganisationRecord[]
+  total: number
+  page: number
+  page_size: number
+  total_pages: number
+  filters: {
+    districts: string[]
+    work_areas: string[]
+    organisation_types: string[]
+  }
+}
+
+export interface CollaborationCreatePayload {
+  organisation_id: string
+  project_name: string
+  project_location: string
+  activity_type:
+    | 'Tree Plantation'
+    | 'Urban Greening'
+    | 'Green Infrastructure'
+    | 'Environmental Awareness'
+    | 'Community Participation'
+    | 'Other'
+  user_name: string
+  user_email: string
+  contact_number?: string
+  message: string
+}
+
+export interface CollaborationRecord {
+  request_id: string
+  organisation_id: string
+  organisation_name: string
+  project_name: string
+  project_location: string
+  activity_type: string
+  user_name: string
+  user_email: string
+  contact_number: string | null
+  message: string
+  request_status: string
+  email_status: string
+  email_error: string | null
+  notice: string | null
+  direct_contact?: {
+    phone?: string | null
+    email?: string | null
+    valid_email?: string | null
+    contact_person?: string | null
+    address?: string | null
+  } | null
+  created_at: string
+}
+
+export async function fetchOrganisations(
+  params: {
+    search?: string
+    district?: string
+    work_area?: string
+    organisation_type?: string
+    page?: number
+    page_size?: number
+  },
+  signal?: AbortSignal,
+): Promise<OrganisationListResponse> {
+  const qs = new URLSearchParams()
+  if (params.search?.trim()) qs.set('search', params.search.trim())
+  if (params.district?.trim()) qs.set('district', params.district.trim())
+  if (params.work_area?.trim()) qs.set('work_area', params.work_area.trim())
+  if (params.organisation_type?.trim()) qs.set('organisation_type', params.organisation_type.trim())
+  if (params.page) qs.set('page', String(params.page))
+  if (params.page_size) qs.set('page_size', String(params.page_size))
+
+  const res = await fetch(`${API_BASE}/api/v1/organisations?${qs.toString()}`, { signal })
+  if (!res.ok) {
+    throw new Error(`Failed to load organisations (${res.status})`)
+  }
+  return (await res.json()) as OrganisationListResponse
+}
+
+export async function fetchOrganisationDetail(
+  organisationId: string,
+  signal?: AbortSignal,
+): Promise<OrganisationRecord> {
+  const res = await fetch(`${API_BASE}/api/v1/organisations/${encodeURIComponent(organisationId)}`, { signal })
+  if (!res.ok) {
+    throw new Error(`Failed to load organisation details (${res.status})`)
+  }
+  return (await res.json()) as OrganisationRecord
+}
+
+export async function submitCollaborationRequest(
+  payload: CollaborationCreatePayload,
+): Promise<CollaborationRecord> {
+  const res = await fetch(`${API_BASE}/api/v1/collaboration-requests`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  if (!res.ok) {
+    const err = (await res.json().catch(() => ({}))) as { detail?: string | Array<{ msg?: string }> }
+    const msg =
+      typeof err.detail === 'string'
+        ? err.detail
+        : Array.isArray(err.detail)
+          ? err.detail.map((d) => d.msg).filter(Boolean).join('; ')
+          : ''
+    throw new Error(msg || `Failed to submit collaboration request (${res.status})`)
+  }
+  return (await res.json()) as CollaborationRecord
+}
+
+export async function fetchCollaborationRequests(
+  userEmail?: string,
+  signal?: AbortSignal,
+): Promise<CollaborationRecord[]> {
+  const qs = new URLSearchParams()
+  if (userEmail?.trim()) qs.set('user_email', userEmail.trim())
+  const suffix = qs.toString() ? `?${qs.toString()}` : ''
+  const res = await fetch(`${API_BASE}/api/v1/collaboration-requests${suffix}`, { signal })
+  if (!res.ok) {
+    throw new Error(`Failed to load collaborations (${res.status})`)
+  }
+  return (await res.json()) as CollaborationRecord[]
 }

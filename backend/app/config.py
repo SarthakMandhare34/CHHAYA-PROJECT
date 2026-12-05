@@ -10,7 +10,7 @@ class Settings(BaseSettings):
 
     app_env: str = "development"
     log_level: str = "INFO"
-    frontend_origin: str = "http://localhost:5173"
+    frontend_origin: str = "http://localhost:5173,http://localhost:8443"
 
     database_url: str = "sqlite:///./chhaya_local.db"
     use_postgis: bool = False
@@ -46,6 +46,16 @@ class Settings(BaseSettings):
     h3_res_small: int = 9
     h3_res_large: int = 8
     snap_meters: float = 500.0
+
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from_email: str = ""
+    smtp_from_name: str = "CHHAYA Urban Greening"
+    smtp_use_tls: bool = True
+    smtp_use_ssl: bool = False
+    smtp_timeout_seconds: float = 15.0
 
 
 @lru_cache

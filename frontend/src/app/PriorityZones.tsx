@@ -40,6 +40,7 @@ import { detectCurrentPosition } from '../utils/geolocation'
 import PriorityZonesMap from '../components/explore/PriorityZonesMap'
 import { VerifySourcesCard } from '../components/explore/VerifySourcesCard'
 import { CoolingRecommendationsSection } from '../components/CoolingRecommendationsSection'
+import { TreeRecommendationSection } from '../components/TreeRecommendationSection'
 
 const API_BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') || ''
 
@@ -768,7 +769,7 @@ export function PriorityZones() {
                       </div>
                     )}
 
-                    <div className="grid gap-3 md:grid-cols-2">
+                    <div className="grid gap-3">
                       {aiExplain.action_plan.length > 0 && (
                         <div className="neu-card rounded-[14px] p-3.5">
                           <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--ink-2)]">
@@ -784,27 +785,6 @@ export function PriorityZones() {
                               </li>
                             ))}
                           </ul>
-                        </div>
-                      )}
-
-                      {aiExplain.recommended_species.length > 0 && (
-                        <div className="neu-card rounded-[14px] p-3.5">
-                          <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--ink-2)]">
-                            Suggested Native Shade Species
-                          </div>
-                          <div className="mt-2 space-y-2 text-[12px]">
-                            {aiExplain.recommended_species.map((sp, idx) => (
-                              <div key={idx} className="rounded-[8px] bg-[var(--surface-2)] px-2.5 py-1.5">
-                                <div className="font-semibold text-[var(--ink)]">
-                                  {sp.common}{' '}
-                                  <span className="font-normal italic text-[11px] text-[var(--ink-2)]">
-                                    ({sp.scientific})
-                                  </span>
-                                </div>
-                                <div className="text-[11px] text-[var(--ink-2)]">{sp.benefit}</div>
-                              </div>
-                            ))}
-                          </div>
                         </div>
                       )}
                     </div>
@@ -911,6 +891,18 @@ export function PriorityZones() {
           />
         )}
 
+        {/* Data-Verified Native Tree Recommendation System */}
+        {!loading && (
+          <TreeRecommendationSection
+            lat={lat}
+            lng={lng}
+            radiusKm={radiusKm}
+            period={period}
+            placeName={placeName}
+            selectedZone={selectedZone}
+          />
+        )}
+
         {/* Filter Bar + Full Ranked Table */}
         <section className="explore-panel space-y-4 p-4 lg:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
@@ -992,7 +984,7 @@ export function PriorityZones() {
                       {Number(u.priority_score ?? 0).toFixed(1)}
                     </span>
                   </div>
-                  <div className="mt-2.5 grid grid-cols-4 gap-2 text-[11px]">
+                  <div className="mt-2.5 grid grid-cols-2 gap-2 text-[11px] sm:grid-cols-4">
                     <div>
                       <span className="block text-[var(--ink-2)]">Plantable</span>
                       <span className="font-semibold tabular-nums">{Number(u.plantable_ha ?? 0).toFixed(2)} ha</span>

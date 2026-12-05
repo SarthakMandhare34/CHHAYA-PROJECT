@@ -17,14 +17,14 @@ export function NeoButton({
   ...props
 }: NeoButtonProps) {
   const base =
-    'group font-ibm inline-flex items-center justify-center gap-2 font-medium duration-200 disabled:opacity-45 disabled:cursor-not-allowed'
+    'group font-ibm inline-flex max-w-full min-w-0 items-center justify-center gap-2 font-medium duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] disabled:opacity-45 disabled:cursor-not-allowed'
 
   const variants = {
     primary:
-      'neo-btn-accent min-h-[44px] rounded-[14px] px-4 py-2.5 text-[14px]',
+      'neo-btn-accent min-h-[42px] sm:min-h-[44px] rounded-[14px] px-3.5 py-2 sm:px-4 sm:py-2.5 text-[13px] sm:text-[14px]',
     secondary:
-      'neo-btn min-h-[44px] rounded-[14px] px-4 py-2.5 text-[14px] bg-[var(--surface)] text-[var(--ink)]',
-    icon: 'neo-btn h-[44px] w-[44px] rounded-[14px] bg-[var(--surface)] text-[var(--ink)]',
+      'neo-btn min-h-[42px] sm:min-h-[44px] rounded-[14px] px-3.5 py-2 sm:px-4 sm:py-2.5 text-[13px] sm:text-[14px] bg-[var(--surface)] text-[var(--ink)]',
+    icon: 'neo-btn h-[42px] w-[42px] sm:h-[44px] sm:w-[44px] shrink-0 rounded-[14px] bg-[var(--surface)] text-[var(--ink)]',
   }
 
   return (
@@ -67,7 +67,7 @@ export function SegmentedControl<T extends string>({
     <div
       role="radiogroup"
       aria-label={ariaLabel}
-      className="inset-field inline-flex items-center rounded-[14px] p-1"
+      className="inset-field flex w-full max-w-full flex-wrap items-center gap-0.5 rounded-[14px] p-1 sm:flex-nowrap"
     >
       {options.map((opt) => {
         const active = opt.value === value
@@ -78,11 +78,11 @@ export function SegmentedControl<T extends string>({
             role="radio"
             aria-checked={active}
             onClick={() => onChange(opt.value)}
-            className={`explore-focus font-ibm rounded-[10px] font-medium transition-colors ${
-              size === 'sm' ? 'min-h-[34px] px-2.5 text-[12px]' : 'min-h-[36px] px-3 text-[13px]'
+            className={`explore-focus font-ibm flex-1 min-w-0 truncate rounded-[10px] font-medium transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              size === 'sm' ? 'min-h-[34px] px-2 text-[11.5px] sm:text-[12px]' : 'min-h-[36px] px-2.5 text-[12px] sm:text-[13px]'
             } ${
               active
-                ? 'bg-[var(--accent)] text-[var(--on-accent)] shadow-sm'
+                ? 'neo-btn-accent font-semibold'
                 : 'text-[var(--ink-2)] hover:text-[var(--ink)]'
             }`}
           >
@@ -151,13 +151,13 @@ export function LayerSwitchRow({
         aria-checked={checked}
         aria-label={label}
         onClick={() => onChange(!checked)}
-        className={`explore-focus relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border border-[var(--line)] transition-colors ${
+        className={`explore-focus relative inline-flex h-[26px] w-[46px] shrink-0 cursor-pointer items-center rounded-full border border-[var(--line)] shadow-[inset_0_1.5px_3px_rgba(0,0,0,0.16)] transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           checked ? 'bg-[var(--accent)]' : 'bg-[var(--surface-2)]'
         }`}
       >
         <span
-          className={`inline-block h-4 w-4 transform rounded-full bg-[var(--on-accent)] shadow transition-transform ${
-            checked ? 'translate-x-5' : 'translate-x-1 bg-[var(--ink-2)]'
+          className={`inline-block h-[18px] w-[18px] transform rounded-full shadow-[0_2px_5px_rgba(0,0,0,0.22)] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            checked ? 'translate-x-[22px] bg-[var(--on-accent)]' : 'translate-x-[3px] bg-[var(--surface)]'
           }`}
         />
       </button>
@@ -464,8 +464,8 @@ interface BottomSheetProps {
 export function BottomSheet({ expanded, onToggle, children }: BottomSheetProps) {
   return (
     <div
-      className={`explore-panel fixed inset-x-2.5 bottom-[82px] z-30 transition-all duration-300 lg:hidden ${
-        expanded ? 'max-h-[calc(78vh-82px)] overflow-y-auto' : 'max-h-[195px] overflow-hidden'
+      className={`explore-panel fixed inset-x-2.5 bottom-[max(4.9rem,calc(env(safe-area-inset-bottom)+4.35rem))] z-30 rounded-[26px] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:hidden ${
+        expanded ? 'max-h-[calc(78dvh-5rem)] overflow-y-auto' : 'max-h-[192px] overflow-hidden'
       }`}
     >
       <button

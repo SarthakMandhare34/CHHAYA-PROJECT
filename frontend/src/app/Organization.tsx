@@ -25,11 +25,13 @@ import {
   X,
 } from 'lucide-react'
 import { FloatingAppNav } from '../components/FloatingAppNav'
+import { FieldProgressSection } from '../components/FieldProgressSection'
 import {
   fetchCollaborationRequests,
   fetchOrganisationDetail,
   fetchOrganisations,
   submitCollaborationRequest,
+  updateCollaborationStatus,
   type CollaborationCreatePayload,
   type CollaborationRecord,
   type OrganisationRecord,
@@ -155,6 +157,7 @@ export function Organization() {
   const [collaborations, setCollaborations] = useState<CollaborationRecord[]>([])
   const [loadingCollabs, setLoadingCollabs] = useState(true)
   const [collabFilterEmail, setCollabFilterEmail] = useState('')
+  const [prefillFieldCollab, setPrefillFieldCollab] = useState<CollaborationRecord | null>(null)
 
   useEffect(() => {
     if (carriedLocation && !projectLocation) {
@@ -653,7 +656,7 @@ export function Organization() {
                         {c.project_location} · {c.activity_type}
                       </p>
                     </div>
-                    <StatusBadge status={c.request_status} />
+                      <StatusBadge status={c.request_status} />
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--ink-2)]">
                     <span>Submitted: {new Date(c.created_at).toLocaleString()}</span>
@@ -670,11 +673,55 @@ export function Organization() {
                       </strong>
                     </span>
                   </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)]/60 pt-2 text-[11px]">
+                    <label className="inline-flex items-center gap-1.5 text-[var(--ink-2)]">
+                      <span>Status (prototype):</span>
+                      <select
+                        aria-label={`Collaboration status for ${c.organisation_name}`}
+                        value={c.request_status}
+                        onChange={(e) => {
+                          const next = e.target.value as 'Pending' | 'Contacted' | 'Accepted' | 'Rejected'
+                          void updateCollaborationStatus(c.request_id, next).then((updated) => {
+                            setCollaborations((prev) =>
+                              prev.map((row) => (row.request_id === updated.request_id ? updated : row)),
+                            )
+                          })
+                        }}
+                        className="inset-field rounded-[8px] px-2 py-1 text-[11px] font-semibold text-[var(--ink)] outline-none"
+                      >
+                        <option value="Pending">Pending</option>
+                        <option value="Contacted">Contacted</option>
+                        <option value="Accepted">Accepted</option>
+                        <option value="Rejected">Rejected</option>
+                      </select>
+                    </label>
+                    {c.request_status.toLowerCase() === 'accepted' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPrefillFieldCollab(c)
+                          document.getElementById('field-progress')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                        }}
+                        className="neo-btn-accent rounded-[9px] px-2.5 py-1 text-[11px] font-semibold"
+                      >
+                        Create Field Project
+                      </button>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
           )}
         </section>
+
+        {/* Field Progress Tracking Section */}
+        <FieldProgressSection
+          organisations={orgs}
+          collaborations={collaborations}
+          defaultLocation={carriedLocation}
+          prefillCollab={prefillFieldCollab}
+          onClearPrefill={() => setPrefillFieldCollab(null)}
+        />
       </main>
 
       {/* View Details Modal */}

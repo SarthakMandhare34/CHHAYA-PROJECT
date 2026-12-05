@@ -16,9 +16,10 @@ _ai_cache: TTLCache = TTLCache(maxsize=128, ttl=3600)
 _zone_explain_cache: TTLCache = TTLCache(maxsize=256, ttl=3600)
 
 FALLBACK_CHAT_MODELS = [
+    "llama-3.3-70b-versatile",
+    "llama-3.1-8b-instant",
     "openai/gpt-oss-120b",
     "openai/gpt-oss-20b",
-    "qwen/qwen3.8-27b",
 ]
 
 CHAAYA_DOMAIN_TRAINING = """
@@ -388,6 +389,92 @@ def explain_priority_zone(zone: dict[str, Any], area_ctx: dict[str, Any]) -> dic
     return fallback
 
 
+def _answer_zone_question_fallback(
+    question: str,
+    zone: dict[str, Any],
+    area_ctx: dict[str, Any],
+) -> str:
+    """Deterministic, question-aware answer grounded strictly in zone & area telemetry."""
+    q = question.lower()
+    name = str(zone.get("name") or zone.get("id") or "This zone")
+    rank = zone.get("rank", 1)
+    score = zone.get("priority_score")
+    lst = zone.get("lst_celsius")
+    ndvi = zone.get("mean_ndvi")
+    p_ha = zone.get("plantable_ha") or 0
+    trees = int(zone.get("trees_needed") or 0)
+    pop = zone.get("population")
+    vuln = int(zone.get("vulnerable_sites") or 0)
+    cool = zone.get("expected_cooling_c")
+    area_lst = area_ctx.get("area_lst_mean")
+    area_ndvi = area_ctx.get("area_ndvi_mean")
+
+    delta_txt = (
+        f" ({float(lst) - float(area_lst):+.1f} °C vs focus mean {float(area_lst):.1f} °C)"
+        if lst is not None and area_lst is not None
+        else ""
+    )
+
+    def _has_any(*words: str) -> bool:
+        return any(re.search(rf"\b{re.escape(w)}\b", q) for w in words)
+
+    if _has_any("rank", "ranked", "higher", "neighbor", "neighbors", "neighbour", "neighbours", "score", "why"):
+        lines = [
+            f"{name} ranks #{rank} with a priority score of {score}/100 under CHHAYA's 40/30/20/10 weighting:",
+            f"• Heat Stress (40%): {lst} °C daytime surface temp{delta_txt}." if lst is not None else "• Heat Stress (40%): Elevated daytime surface temperature.",
+            f"• Vegetation Deficit (30%): Mean NDVI is {ndvi}"
+            + (f" (area avg {float(area_ndvi):.2f})" if area_ndvi is not None else "")
+            + f" across {p_ha} ha of unbuilt plantable land.",
+            f"• Exposure & Sites (30%): ~{int(pop):,} nearby residents and {vuln} mapped vulnerable site(s)." if pop is not None else f"• Vulnerable Sites (10%): {vuln} mapped site(s) nearby.",
+        ]
+        return "\n".join(lines)
+
+    if _has_any("species", "suitable", "native", "neem", "karanj", "peepal", "banyan"):
+        return "\n".join([
+            f"Native species recommended for {name} ({lst} °C surface heat, {p_ha} ha open space) prioritize heat tolerance and broad shade:",
+            "• Neem (Azadirachta indica): Drought-hardy street shade with low water demand once established.",
+            "• Pongamia / Karanj (Millettia pinnata): Heat-tolerant nitrogen fixer suited to compacted urban margins.",
+            "• Peepal / Banyan (Ficus religiosa): Best kept for larger open civic pockets away from underground utilities (~20 m² mature spacing).",
+        ])
+
+    if _has_any("verify", "verified", "hectare", "hectares", "ha", "mask", "worldcover", "building", "buildings", "open", "land", "plantable"):
+        return "\n".join([
+            f"The {p_ha} ha plantable estimate for {name} is filtered using three satellite checks:",
+            "• Land Cover: ESA WorldCover v200 keeps only bare/sparse (class 60) and grassland (class 30), excluding water, wetlands, and existing dense canopy.",
+            "• Vegetation & Footprints: Sentinel-2 NDVI < 0.30 and Google Open Buildings v3 footprints remove built structures.",
+            f"• Field Step: At 20 m² per mature crown, {p_ha} ha supports ~{trees:,} trees—confirm land ownership, underground utilities, and water access on-site before planting.",
+        ])
+
+    if _has_any("cool", "cooling", "reduce", "reduction", "temp", "temperature", "heat"):
+        if cool is not None:
+            return "\n".join([
+                f"Planting ~{trees:,} shade trees in {name} is estimated to deliver ~{abs(float(cool)):.2f} °C local surface cooling if NDVI rises from {ndvi} toward 0.40:",
+                "• Basis: Derived from the local 2,000-pixel Sentinel-2 NDVI vs. Landsat 8/9 LST regression (R² >= 0.10).",
+                "• Note: Landsat LST measures ~10:30 AM land surface skin temperature (asphalt/soil), not shaded 2 m air temperature; survival and watering drive real-world canopy gains.",
+            ])
+        return "\n".join([
+            f"For {name} ({p_ha} ha, ~{trees:,} trees), a numeric °C cooling estimate is withheld because local pixel R² is below 0.10.",
+            f"• Current baseline: Surface temp {lst} °C with NDVI {ndvi}.",
+            "• Ground expectation: Increasing canopy toward NDVI 0.40 shades pavement and reduces daytime surface heat stress.",
+        ])
+
+    if _has_any("step", "steps", "plan", "water", "watering", "care", "maintain", "maintenance", "ngo", "org", "organization", "partner", "budget", "cost"):
+        return "\n".join([
+            f"Implementation roadmap for {name} ({p_ha} ha, ~{trees:,} saplings):",
+            "• 1. Field Audit: Verify soil depth, municipal NOC, and utility setbacks across the open parcels.",
+            "• 2. Phased Planting: Plant drought-hardy native saplings along heat-exposed walkways and open margins.",
+            "• 3. Partner & Maintain: Coordinate 24-month watering/mulching stewards via CHHAYA's Organization directory.",
+        ])
+
+    return "\n".join([
+        f"Key telemetry for {name} (Rank #{rank}, Score {score}/100):",
+        f"• Thermal & Green Baseline: {lst} °C surface temp{delta_txt}, NDVI {ndvi}.",
+        f"• Planting Scope: {p_ha} ha open land supporting ~{trees:,} native trees"
+        + (f" (~{abs(float(cool)):.2f} °C estimated cooling)." if cool is not None else "."),
+        "• Ask me about ranking factors, hectare verification, cooling impact, or native species.",
+    ])
+
+
 def ask_priority_zone_question(
     question: str,
     zone: dict[str, Any],
@@ -402,7 +489,10 @@ def ask_priority_zone_question(
         f"{CHAAYA_DOMAIN_TRAINING}\n\n"
         "Current selected Priority Zone & Area Context (all real observed measurements):\n"
         f"{json.dumps({'zone': zone, 'area_context': area_ctx})}\n\n"
-        "Answer the user's question directly, accurately, and concisely (3-5 sentences or crisp bullet points) using ONLY real numbers from the JSON context and documented CHAAYA formulas."
+        "Response guidelines:\n"
+        "1. Answer the user's SPECIFIC question directly in the first sentence—do not repeat a generic overview.\n"
+        "2. Use 2–4 crisp bullet points citing ONLY exact numbers from the JSON context and documented CHAAYA constants.\n"
+        "3. Keep the tone practical, clear, and helpful for urban planners or community partners."
     )
     msgs: list[dict[str, str]] = [{"role": "system", "content": context_msg}]
     for h in (history or [])[-6:]:
@@ -420,9 +510,8 @@ def ask_priority_zone_question(
             "ai_generated": True,
         }
 
-    fb = _fallback_zone_explanation(zone, area_ctx)
     return {
-        "answer": f"{fb['why_selected']} Top action: {fb['action_plan'][0]}",
+        "answer": _answer_zone_question_fallback(clean_q, zone, area_ctx),
         "model_used": "template",
         "ai_generated": False,
     }

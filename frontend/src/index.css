@@ -136,37 +136,44 @@
   }
 }
 
-/* Neumorphic buttons and tactile controls */
+/* Neumorphic buttons and tactile controls
+ * Adapted from Uiverse.io by Uncannypotato69 - https://uiverse.io/Uncannypotato69/gentle-mule-75, MIT License, Copyright (c) Uncannypotato69
+ * Technique: dual vertical inset highlights/shades + soft outer halos + hover/active press translateY & inset shadow-swap, recolored to CHHAYA tokens.
+ */
 @layer components {
   .neu-btn-primary {
     background-color: #1e5a41;
     color: #e9f6ed;
     border: 1px solid rgba(187, 248, 214, 0.3);
     box-shadow:
-      6px 6px 16px rgba(23, 40, 47, 0.25),
-      -5px -5px 14px rgba(255, 255, 255, 0.95),
-      inset 0 1px 1px rgba(187, 248, 214, 0.35);
+      inset 0 2px 4px 0 rgba(187, 248, 214, 0.35),
+      inset 0 -2px 4px 0 rgba(11, 24, 19, 0.45),
+      0 -2px 14px 0 rgba(255, 255, 255, 0.72),
+      0 2px 14px 0 rgba(23, 40, 47, 0.24);
     transition:
-      transform 180ms ease,
-      box-shadow 180ms ease,
-      background-color 180ms ease,
-      color 180ms ease;
+      transform 200ms ease,
+      box-shadow 200ms ease,
+      background-color 200ms ease,
+      color 200ms ease;
   }
 
-  .neu-btn-primary:hover {
+  .neu-btn-primary:hover:not(:disabled) {
     background-color: #174934;
-    transform: translateY(-1px);
+    transform: translateY(1.5px);
     box-shadow:
-      8px 8px 20px rgba(23, 40, 47, 0.28),
-      -6px -6px 16px rgba(255, 255, 255, 1),
-      inset 0 1px 1px rgba(198, 239, 119, 0.45);
+      inset 0 2px 4px 0 rgba(198, 239, 119, 0.45),
+      inset 0 -2px 4px 0 rgba(11, 24, 19, 0.5),
+      0 -2px 16px 0 rgba(255, 255, 255, 0.85),
+      0 2px 16px 0 rgba(23, 40, 47, 0.28);
   }
 
-  .neu-btn-primary:active {
-    transform: translateY(0);
+  .neu-btn-primary:active:not(:disabled) {
+    transform: translateY(2.5px);
     box-shadow:
-      inset 4px 4px 10px rgba(11, 24, 19, 0.45),
-      inset -3px -3px 8px rgba(46, 128, 94, 0.35);
+      inset 0 -2px 4px 0 rgba(187, 248, 214, 0.35),
+      inset 0 2px 4px 0 rgba(11, 24, 19, 0.55),
+      0 -2px 14px 0 rgba(255, 255, 255, 0.72),
+      0 2px 14px 0 rgba(23, 40, 47, 0.24);
   }
 
   .dark .neu-btn-primary {
@@ -174,24 +181,28 @@
     color: #17282f;
     border: 1px solid rgba(233, 246, 237, 0.35);
     box-shadow:
-      6px 6px 16px #0b1418,
-      -5px -5px 14px #213943,
-      inset 0 1px 1px rgba(255, 255, 255, 0.55);
+      inset 0 2px 4px 0 rgba(255, 255, 255, 0.65),
+      inset 0 -2px 4px 0 rgba(23, 40, 47, 0.32),
+      0 -2px 14px 0 rgba(33, 57, 67, 0.75),
+      0 2px 14px 0 rgba(11, 20, 24, 0.85);
   }
 
-  .dark .neu-btn-primary:hover {
+  .dark .neu-btn-primary:hover:not(:disabled) {
     background-color: #bbf8d6;
     color: #17282f;
     box-shadow:
-      8px 8px 20px #0a1216,
-      -6px -6px 16px #243f4a,
-      inset 0 1px 1px rgba(255, 255, 255, 0.65);
+      inset 0 2px 4px 0 rgba(255, 255, 255, 0.72),
+      inset 0 -2px 4px 0 rgba(23, 40, 47, 0.35),
+      0 -2px 16px 0 rgba(36, 63, 74, 0.85),
+      0 2px 16px 0 rgba(10, 18, 22, 0.9);
   }
 
-  .dark .neu-btn-primary:active {
+  .dark .neu-btn-primary:active:not(:disabled) {
     box-shadow:
-      inset 4px 4px 10px rgba(23, 40, 47, 0.35),
-      inset -4px -4px 10px rgba(255, 255, 255, 0.55);
+      inset 0 -2px 4px 0 rgba(255, 255, 255, 0.65),
+      inset 0 2px 4px 0 rgba(23, 40, 47, 0.42),
+      0 -2px 14px 0 rgba(33, 57, 67, 0.75),
+      0 2px 14px 0 rgba(11, 20, 24, 0.85);
   }
 
   .neu-btn-secondary {
@@ -199,30 +210,35 @@
     color: #17282f;
     border: 1px solid rgba(255, 255, 255, 0.78);
     box-shadow:
-      6px 6px 15px rgba(23, 40, 47, 0.16),
-      -6px -6px 15px rgba(255, 255, 255, 0.96),
-      inset 0 1px 0 rgba(255, 255, 255, 0.85);
+      inset 0 2px 4px 0 rgba(255, 255, 255, 0.92),
+      inset 0 -2px 4px 0 rgba(23, 40, 47, 0.14),
+      0 -2px 14px 0 rgba(255, 255, 255, 0.88),
+      0 2px 14px 0 rgba(23, 40, 47, 0.16);
     transition:
-      transform 180ms ease,
-      box-shadow 180ms ease,
-      background-color 180ms ease,
-      color 180ms ease;
+      transform 200ms ease,
+      box-shadow 200ms ease,
+      background-color 200ms ease,
+      color 200ms ease;
   }
 
-  .neu-btn-secondary:hover {
+  .neu-btn-secondary:hover:not(:disabled) {
     background-color: #bbf8d6;
     color: #17282f;
-    transform: translateY(-1px);
+    transform: translateY(1.5px);
     box-shadow:
-      8px 8px 18px rgba(23, 40, 47, 0.18),
-      -7px -7px 16px rgba(255, 255, 255, 0.98);
+      inset 0 2px 4px 0 rgba(255, 255, 255, 0.96),
+      inset 0 -2px 4px 0 rgba(23, 40, 47, 0.16),
+      0 -2px 16px 0 rgba(255, 255, 255, 0.94),
+      0 2px 16px 0 rgba(23, 40, 47, 0.18);
   }
 
-  .neu-btn-secondary:active {
-    transform: translateY(0);
+  .neu-btn-secondary:active:not(:disabled) {
+    transform: translateY(2.5px);
     box-shadow:
-      inset 4px 4px 10px rgba(23, 40, 47, 0.18),
-      inset -4px -4px 10px rgba(255, 255, 255, 0.9);
+      inset 0 -2px 4px 0 rgba(255, 255, 255, 0.9),
+      inset 0 2px 4px 0 rgba(23, 40, 47, 0.2),
+      0 -2px 14px 0 rgba(255, 255, 255, 0.88),
+      0 2px 14px 0 rgba(23, 40, 47, 0.16);
   }
 
   .dark .neu-btn-secondary {
@@ -230,23 +246,28 @@
     color: #e9f6ed;
     border: 1px solid rgba(187, 248, 214, 0.18);
     box-shadow:
-      6px 6px 14px #0c161a,
-      -5px -5px 12px #223b45,
-      inset 0 1px 0 rgba(187, 248, 214, 0.1);
+      inset 0 2px 4px 0 rgba(187, 248, 214, 0.12),
+      inset 0 -2px 4px 0 rgba(12, 22, 26, 0.7),
+      0 -2px 12px 0 rgba(34, 59, 69, 0.72),
+      0 2px 14px 0 rgba(12, 22, 26, 0.85);
   }
 
-  .dark .neu-btn-secondary:hover {
+  .dark .neu-btn-secondary:hover:not(:disabled) {
     background-color: #203740;
     color: #bbf8d6;
     box-shadow:
-      8px 8px 18px #0a1216,
-      -6px -6px 14px #25414c;
+      inset 0 2px 4px 0 rgba(187, 248, 214, 0.16),
+      inset 0 -2px 4px 0 rgba(10, 18, 22, 0.75),
+      0 -2px 14px 0 rgba(37, 65, 76, 0.82),
+      0 2px 16px 0 rgba(10, 18, 22, 0.9);
   }
 
-  .dark .neu-btn-secondary:active {
+  .dark .neu-btn-secondary:active:not(:disabled) {
     box-shadow:
-      inset 4px 4px 10px #0c161a,
-      inset -4px -4px 10px #223b45;
+      inset 0 -2px 4px 0 rgba(187, 248, 214, 0.12),
+      inset 0 2px 4px 0 rgba(12, 22, 26, 0.8),
+      0 -2px 12px 0 rgba(34, 59, 69, 0.72),
+      0 2px 14px 0 rgba(12, 22, 26, 0.85);
   }
 
   .neu-btn-on-forest {
@@ -254,25 +275,28 @@
     color: #17282f;
     border: 1px solid rgba(255, 255, 255, 0.55);
     box-shadow:
-      6px 6px 16px rgba(10, 26, 20, 0.45),
-      -4px -4px 12px rgba(56, 138, 102, 0.35),
-      inset 0 1px 1px rgba(255, 255, 255, 0.7);
+      inset 0 2px 4px 0 rgba(255, 255, 255, 0.75),
+      inset 0 -2px 4px 0 rgba(23, 40, 47, 0.22),
+      0 -2px 12px 0 rgba(56, 138, 102, 0.35),
+      0 2px 14px 0 rgba(10, 26, 20, 0.45);
     transition:
-      transform 180ms ease,
-      box-shadow 180ms ease,
-      background-color 180ms ease;
+      transform 200ms ease,
+      box-shadow 200ms ease,
+      background-color 200ms ease;
   }
 
-  .neu-btn-on-forest:hover {
+  .neu-btn-on-forest:hover:not(:disabled) {
     background-color: #bbf8d6;
-    transform: translateY(-1px);
+    transform: translateY(1.5px);
   }
 
-  .neu-btn-on-forest:active {
-    transform: translateY(0);
+  .neu-btn-on-forest:active:not(:disabled) {
+    transform: translateY(2.5px);
     box-shadow:
-      inset 4px 4px 10px rgba(23, 40, 47, 0.25),
-      inset -3px -3px 8px rgba(255, 255, 255, 0.7);
+      inset 0 -2px 4px 0 rgba(255, 255, 255, 0.7),
+      inset 0 2px 4px 0 rgba(23, 40, 47, 0.28),
+      0 -2px 12px 0 rgba(56, 138, 102, 0.35),
+      0 2px 14px 0 rgba(10, 26, 20, 0.45);
   }
 
   .neu-icon-btn {
@@ -280,24 +304,30 @@
     color: #17282f;
     border: 1px solid rgba(255, 255, 255, 0.78);
     box-shadow:
-      4px 4px 10px rgba(23, 40, 47, 0.15),
-      -4px -4px 10px rgba(255, 255, 255, 0.95);
+      inset 0 2px 4px 0 rgba(255, 255, 255, 0.9),
+      inset 0 -2px 4px 0 rgba(23, 40, 47, 0.14),
+      0 -2px 10px 0 rgba(255, 255, 255, 0.85),
+      0 2px 10px 0 rgba(23, 40, 47, 0.15);
     transition:
-      transform 160ms ease,
-      box-shadow 160ms ease,
-      color 160ms ease,
-      background-color 160ms ease;
+      transform 200ms ease,
+      box-shadow 200ms ease,
+      color 200ms ease,
+      background-color 200ms ease;
   }
 
-  .neu-icon-btn:hover {
+  .neu-icon-btn:hover:not(:disabled) {
     color: #1e5a41;
     background-color: #bbf8d6;
+    transform: translateY(1.5px);
   }
 
-  .neu-icon-btn:active {
+  .neu-icon-btn:active:not(:disabled) {
+    transform: translateY(2.5px);
     box-shadow:
-      inset 3px 3px 7px rgba(23, 40, 47, 0.18),
-      inset -3px -3px 7px rgba(255, 255, 255, 0.9);
+      inset 0 -2px 4px 0 rgba(255, 255, 255, 0.88),
+      inset 0 2px 4px 0 rgba(23, 40, 47, 0.2),
+      0 -2px 10px 0 rgba(255, 255, 255, 0.85),
+      0 2px 10px 0 rgba(23, 40, 47, 0.15);
   }
 
   .dark .neu-icon-btn {
@@ -305,19 +335,23 @@
     color: #e9f6ed;
     border: 1px solid rgba(187, 248, 214, 0.16);
     box-shadow:
-      4px 4px 10px #0c161a,
-      -4px -4px 10px #223b45;
+      inset 0 2px 4px 0 rgba(187, 248, 214, 0.12),
+      inset 0 -2px 4px 0 rgba(12, 22, 26, 0.7),
+      0 -2px 10px 0 rgba(34, 59, 69, 0.7),
+      0 2px 10px 0 rgba(12, 22, 26, 0.82);
   }
 
-  .dark .neu-icon-btn:hover {
+  .dark .neu-icon-btn:hover:not(:disabled) {
     color: #c6ef77;
     background-color: #203740;
   }
 
-  .dark .neu-icon-btn:active {
+  .dark .neu-icon-btn:active:not(:disabled) {
     box-shadow:
-      inset 3px 3px 7px #0c161a,
-      inset -3px -3px 7px #223b45;
+      inset 0 -2px 4px 0 rgba(187, 248, 214, 0.12),
+      inset 0 2px 4px 0 rgba(12, 22, 26, 0.78),
+      0 -2px 10px 0 rgba(34, 59, 69, 0.7),
+      0 2px 10px 0 rgba(12, 22, 26, 0.82);
   }
 
   .neu-inset-tray {
@@ -581,40 +615,56 @@
     0 14px 34px -8px rgba(2, 8, 10, 0.58);
 }
 
+/* From Uiverse.io by Uncannypotato69 - https://uiverse.io/Uncannypotato69/gentle-mule-75, MIT License, Copyright (c) Uncannypotato69
+ * Adapted to CHHAYA app tokens (--surface-2, --accent, --neo-light, --neo-dark) with hover/active press translateY & inset shadow-swap.
+ */
 .neo-btn {
   background-color: var(--surface-2);
   border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
   box-shadow:
-    -4px -4px 9px var(--neo-light),
-    4px 4px 10px var(--neo-dark),
-    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    inset 0 2px 4px 0 rgba(255, 255, 255, 0.65),
+    inset 0 -2px 4px 0 var(--neo-dark),
+    0 -2px 12px 0 var(--neo-light),
+    0 2px 12px 0 var(--neo-dark);
   transition:
-    transform 150ms ease,
-    box-shadow 150ms ease,
-    background-color 150ms ease,
-    border-color 150ms ease,
-    color 150ms ease,
-    opacity 150ms ease;
+    transform 200ms ease,
+    box-shadow 200ms ease,
+    background-color 200ms ease,
+    border-color 200ms ease,
+    color 200ms ease,
+    opacity 200ms ease;
 }
 
 .dark .neo-btn,
 [data-theme='dark'] .neo-btn {
   box-shadow:
-    -3px -3px 8px var(--neo-light),
-    4px 4px 10px var(--neo-dark),
-    inset 0 1px 0 rgba(187, 248, 214, 0.1);
+    inset 0 2px 4px 0 rgba(187, 248, 214, 0.14),
+    inset 0 -2px 4px 0 var(--neo-dark),
+    0 -2px 12px 0 var(--neo-light),
+    0 2px 12px 0 var(--neo-dark);
 }
 
 .neo-btn:hover:not(:disabled) {
-  transform: translateY(-1px);
+  transform: translateY(1.5px);
   border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
 }
 
 .neo-btn:active:not(:disabled) {
-  transform: translateY(0);
+  transform: translateY(2.5px);
   box-shadow:
-    inset -3px -3px 6px var(--neo-light),
-    inset 3px 3px 6px var(--neo-dark);
+    inset 0 -2px 4px 0 rgba(255, 255, 255, 0.55),
+    inset 0 2px 4px 0 var(--neo-dark),
+    0 -2px 12px 0 var(--neo-light),
+    0 2px 12px 0 var(--neo-dark);
+}
+
+.dark .neo-btn:active:not(:disabled),
+[data-theme='dark'] .neo-btn:active:not(:disabled) {
+  box-shadow:
+    inset 0 -2px 4px 0 rgba(187, 248, 214, 0.14),
+    inset 0 2px 4px 0 var(--neo-dark),
+    0 -2px 12px 0 var(--neo-light),
+    0 2px 12px 0 var(--neo-dark);
 }
 
 .neo-btn-accent {
@@ -622,29 +672,36 @@
   color: var(--on-accent);
   border: 1px solid color-mix(in srgb, var(--accent) 65%, #ffffff);
   box-shadow:
-    -3px -3px 8px var(--neo-light),
-    4px 4px 10px var(--neo-dark),
-    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    inset 0 2px 4px 0 rgba(255, 255, 255, 0.42),
+    inset 0 -2px 4px 0 rgba(2, 8, 10, 0.28),
+    0 -2px 12px 0 var(--neo-light),
+    0 2px 12px 0 var(--neo-dark);
   transition:
-    transform 150ms ease,
-    box-shadow 150ms ease,
-    filter 150ms ease;
+    transform 200ms ease,
+    box-shadow 200ms ease,
+    filter 200ms ease;
 }
 
 .neo-btn-accent:hover:not(:disabled) {
-  transform: translateY(-1px);
+  transform: translateY(1.5px);
   filter: brightness(1.04);
 }
 
 .neo-btn-accent:active:not(:disabled) {
-  transform: translateY(0);
+  transform: translateY(2.5px);
   box-shadow:
-    inset 3px 3px 8px rgba(2, 8, 10, 0.35),
-    inset -2px -2px 6px rgba(255, 255, 255, 0.25);
+    inset 0 -2px 4px 0 rgba(255, 255, 255, 0.38),
+    inset 0 2px 4px 0 rgba(2, 8, 10, 0.38),
+    0 -2px 12px 0 var(--neo-light),
+    0 2px 12px 0 var(--neo-dark);
 }
 
 .neo-btn:focus-visible,
 .neo-btn-accent:focus-visible,
+.neu-btn-primary:focus-visible,
+.neu-btn-secondary:focus-visible,
+.neu-btn-on-forest:focus-visible,
+.neu-icon-btn:focus-visible,
 .explore-focus:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -699,6 +756,10 @@
   .explore-panel,
   .neo-btn,
   .neo-btn-accent,
+  .neu-btn-primary,
+  .neu-btn-secondary,
+  .neu-btn-on-forest,
+  .neu-icon-btn,
   .neu-card,
   .inset-field {
     box-shadow: none;
@@ -716,6 +777,30 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .neo-btn,
+  .neo-btn-accent,
+  .neu-btn-primary,
+  .neu-btn-secondary,
+  .neu-btn-on-forest,
+  .neu-icon-btn {
+    transition-duration: 0.01ms !important;
+  }
+
+  .neo-btn:hover,
+  .neo-btn:active,
+  .neo-btn-accent:hover,
+  .neo-btn-accent:active,
+  .neu-btn-primary:hover,
+  .neu-btn-primary:active,
+  .neu-btn-secondary:hover,
+  .neu-btn-secondary:active,
+  .neu-btn-on-forest:hover,
+  .neu-btn-on-forest:active,
+  .neu-icon-btn:hover,
+  .neu-icon-btn:active {
+    transform: none !important;
+  }
+
   .neo-btn,
   .explore-panel,
   * {

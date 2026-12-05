@@ -9,6 +9,7 @@ interface NeoButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   children: ReactNode
 }
 
+/* From Uiverse.io by Uncannypotato69 - https://uiverse.io/Uncannypotato69/gentle-mule-75, MIT License, Copyright (c) Uncannypotato69 */
 export function NeoButton({
   variant = 'secondary',
   className = '',
@@ -16,14 +17,14 @@ export function NeoButton({
   ...props
 }: NeoButtonProps) {
   const base =
-    'neo-btn font-ibm inline-flex items-center justify-center gap-2 font-medium disabled:opacity-45 disabled:cursor-not-allowed'
+    'group font-ibm inline-flex items-center justify-center gap-2 font-medium duration-200 disabled:opacity-45 disabled:cursor-not-allowed'
 
   const variants = {
     primary:
-      'min-h-[44px] rounded-[14px] px-4 py-2.5 text-[14px] bg-[var(--accent)] text-[var(--on-accent)]',
+      'neo-btn-accent min-h-[44px] rounded-[14px] px-4 py-2.5 text-[14px]',
     secondary:
-      'min-h-[44px] rounded-[14px] px-4 py-2.5 text-[14px] bg-[var(--surface)] text-[var(--ink)]',
-    icon: 'h-[44px] w-[44px] rounded-[14px] bg-[var(--surface)] text-[var(--ink)]',
+      'neo-btn min-h-[44px] rounded-[14px] px-4 py-2.5 text-[14px] bg-[var(--surface)] text-[var(--ink)]',
+    icon: 'neo-btn h-[44px] w-[44px] rounded-[14px] bg-[var(--surface)] text-[var(--ink)]',
   }
 
   return (
@@ -32,7 +33,9 @@ export function NeoButton({
       className={`${base} ${variants[variant]} ${className}`}
       {...props}
     >
-      {children}
+      <span className="inline-flex items-center justify-center gap-2 transition-transform duration-200 group-active:translate-y-[1px]">
+        {children}
+      </span>
     </button>
   )
 }

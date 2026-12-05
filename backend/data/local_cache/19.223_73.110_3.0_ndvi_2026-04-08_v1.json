@@ -1,0 +1,1 @@
+{"date": "2026-04-08", "layer": "ndvi", "satellite": "Sentinel-2", "mean": 0.209, "min": -0.176, "max": 0.799, "p90": 0.44, "clean_pixel_share": 0.976, "confidence": "high", "tile_url": "https://earthengine.googleapis.com/v1/projects/gen-lang-client-0465970908/maps/2b54c5d499284cce263add022851f1f4-9bd09a3af586bc58f44e22c215b7ff59/tiles/{z}/{x}/{y}"}

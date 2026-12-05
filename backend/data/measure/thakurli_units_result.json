@@ -1,0 +1,13 @@
+{
+  "status": 200,
+  "success": true,
+  "time_dns_ms": 0.19,
+  "time_connect_ms": 30148.3,
+  "time_starttransfer_ms": 30148.49,
+  "time_total_ms": 30148.79,
+  "content_length": 268233,
+  "server_timing": "",
+  "body_preview": "{\"type\":\"FeatureCollection\",\"features\":[{\"type\":\"Feature\",\"properties\":{\"id\":\"89608b510bbffff\",\"h3_index\":\"89608b510bbffff\",\"city\":\"local\",\"name\":\"0.1 km NW of Thakurli\",\"unit_type\":\"h3\",\"distance_km\"",
+  "url": "http://localhost:8000/api/v1/local/units?lat=19.2227&lng=73.1104&r=3&period=summer",
+  "timestamp": 1796375113.7015495
+}

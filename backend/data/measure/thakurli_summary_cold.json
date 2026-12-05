@@ -1,0 +1,13 @@
+{
+  "status": 200,
+  "success": true,
+  "time_dns_ms": 0.13,
+  "time_connect_ms": 2059.93,
+  "time_starttransfer_ms": 2060.06,
+  "time_total_ms": 2060.28,
+  "content_length": 1286,
+  "server_timing": "",
+  "body_preview": "{\"meta\":{\"period\":\"summer\",\"season\":\"summer\",\"period_start\":\"2026-03-01\",\"period_end\":\"2026-05-31\",\"image_dates\":{\"start\":\"2026-03-01\",\"end\":\"2026-05-31\",\"s2_latest\":\"2026-05-28\",\"lst_latest\":\"2026-05",
+  "url": "http://localhost:8000/api/v1/local/summary?lat=19.2227&lng=73.1104&r=3&period=summer",
+  "timestamp": 1796374684.1760116
+}

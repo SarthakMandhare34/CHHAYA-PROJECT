@@ -1,0 +1,25 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: chhaya
+      POSTGRES_PASSWORD: chhaya
+      POSTGRES_DB: chhaya
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg://chhaya:chhaya@db:5432/chhaya
+      USE_POSTGIS: "true"
+      FRONTEND_ORIGIN: http://localhost:5173
+    depends_on:
+      - db
+
+volumes:
+  pgdata:

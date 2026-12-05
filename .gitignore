@@ -11,6 +11,8 @@ logs/
 *.log
 .claude-replay.*
 .tmp-*
+backend/data/cogs/
+backend/data/tile_cache/
 /.figma/design-context/
 frontend/.figma/design-context/
 

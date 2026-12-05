@@ -1,6 +1,5 @@
 import hashlib
 import json
-import os
 import re
 from typing import Any
 
@@ -9,7 +8,6 @@ from cachetools import TTLCache
 from fastapi import HTTPException
 from shapely.geometry import shape
 
-from app.config import get_settings
 from app.pipeline.gee_client import (
     build_landsat_lst_composite,
     build_modis_lst_composite,
@@ -18,7 +16,7 @@ from app.pipeline.gee_client import (
     init_ee,
     with_retry,
 )
-from app.pipeline.layer_registry import resolve_period_dates
+from app.seasons import resolve_period_dates
 from app.pipeline.metrics import compute_plantation_plan
 from app.services.ai_interpreter import GroqProvider
 from app.services.gee_tiles import compute_s2_ndvi_image
@@ -96,7 +94,6 @@ def analyze_drawn_area(
     compare_buffer_m: int = 500,
     language: str = "en",
 ) -> dict[str, Any]:
-    settings = get_settings()
     _, area_ha, aoi_hash = _validate_geometry(geometry)
     cache_key = f"{aoi_hash}:{period}:{compare_buffer_m}:{language}"
     if cache_key in _analyze_cache:

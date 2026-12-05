@@ -39,6 +39,7 @@ import {
 import { detectCurrentPosition } from '../utils/geolocation'
 import PriorityZonesMap from '../components/explore/PriorityZonesMap'
 import { VerifySourcesCard } from '../components/explore/VerifySourcesCard'
+import { CoolingRecommendationsSection } from '../components/CoolingRecommendationsSection'
 
 const API_BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') || ''
 
@@ -187,6 +188,14 @@ export function PriorityZones() {
     })
     return () => ctrl.abort()
   }, [lat, lng, radiusKm, period, placeName])
+
+  // Support deep link scrolling to #ai-cooling-recommendations once loaded
+  useEffect(() => {
+    if (loading || typeof window === 'undefined') return
+    if (window.location.hash === '#ai-cooling-recommendations') {
+      document.getElementById('ai-cooling-recommendations')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }, [loading])
 
   // Filters & selection
   const [minScore, setMinScore] = useState(0)
@@ -888,6 +897,18 @@ export function PriorityZones() {
               </div>
             </div>
           </section>
+        )}
+
+        {/* AI-Powered Alternative Urban Cooling Recommendations */}
+        {!loading && (
+          <CoolingRecommendationsSection
+            lat={lat}
+            lng={lng}
+            radiusKm={radiusKm}
+            period={period}
+            placeName={placeName}
+            selectedZone={selectedZone}
+          />
         )}
 
         {/* Filter Bar + Full Ranked Table */}

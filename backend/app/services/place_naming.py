@@ -1,16 +1,14 @@
 """Place naming service: fetch real names from Overpass and assign to H3 cells."""
-import hashlib
 import json
 import logging
 import math
 import threading
 import time
-from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import httpx
-from shapely.geometry import Point, Polygon, shape
+from shapely.geometry import Point, Polygon
 
 logger = logging.getLogger(__name__)
 
@@ -101,7 +99,6 @@ def _fetch_overpass_data(lat: float, lng: float, radius_km: float, lang: str = "
     bbox_e = lng + margin * 1.0 / max(0.1, math.cos(math.radians(lat)))
 
     # Overpass QL query
-    name_field = f'"name:{lang}"' if lang != "en" else '"name:en","name"'
     query = f"""
 [out:json][timeout:{OVERPASS_TIMEOUT}];
 (

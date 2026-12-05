@@ -225,6 +225,15 @@ export function Explore() {
   const [localPriority, setLocalPriority] = useState<LocalPriorityZonesData | null>(null)
   const [localCorrelation, setLocalCorrelation] = useState<LocalCorrelationData | null>(null)
   const [localTrend, setLocalTrend] = useState<CityTrendResponse | null>(null)
+  const [loadingCorrelation, setLoadingCorrelation] = useState(false)
+  const [loadingTrend, setLoadingTrend] = useState(false)
+  const [hoveredCorrPoint, setHoveredCorrPoint] = useState<{
+    id: string
+    name: string
+    ndvi: number
+    lst: number
+    hotspot?: boolean
+  } | null>(null)
   const [loadingPlaceData, setLoadingPlaceData] = useState(false)
   const [placeDataError, setPlaceDataError] = useState<string | null>(null)
 
@@ -470,6 +479,7 @@ export function Explore() {
     setLocalPriority(null)
     setLocalCorrelation(null)
     setLocalTrend(null)
+    setHoveredCorrPoint(null)
 
     let pending = 2
     const finishOne = () => {
@@ -519,44 +529,52 @@ export function Explore() {
     return () => ctrl.abort()
   }, [focus?.lat, focus?.lng, focus?.radiusKm, period])
 
-  // Lazy-load secondary tab telemetry (hotspots, priority, correlation, 12-month trend) only when opened
+  // Lazy-load secondary tab telemetry without self-aborting concurrent requests
   useEffect(() => {
     if (!focus) return
     const ctrl = new AbortController()
     const { lat, lng, radiusKm } = focus
     const pStr = String(period).toLowerCase()
 
-    if (activeTab === 'hotspots' && !localHotspots) {
+    if (activeTab === 'hotspots') {
       fetchLocalHotspots(lat, lng, radiusKm, pStr, ctrl.signal)
         .then((res) => {
           if (!ctrl.signal.aborted && res) setLocalHotspots(res)
         })
-        .catch(() => { })
-    } else if (activeTab === 'priority' && !localPriority) {
+        .catch(() => {})
+    } else if (activeTab === 'priority') {
       fetchLocalPriorityZones(lat, lng, radiusKm, pStr, ctrl.signal)
         .then((res) => {
           if (!ctrl.signal.aborted && res) setLocalPriority(res)
         })
-        .catch(() => { })
+        .catch(() => {})
     } else if (activeTab === 'trend') {
-      if (!localCorrelation) {
-        fetchLocalCorrelation(lat, lng, radiusKm, pStr, ctrl.signal)
-          .then((res) => {
-            if (!ctrl.signal.aborted && res) setLocalCorrelation(res)
-          })
-          .catch(() => { })
-      }
-      if (!localTrend) {
-        fetchLocalTrend(lat, lng, radiusKm, pStr, ctrl.signal)
-          .then((trendRes) => {
-            if (!ctrl.signal.aborted && trendRes) setLocalTrend(trendRes)
-          })
-          .catch(() => { })
-      }
+      setLoadingCorrelation(true)
+      setLoadingTrend(true)
+      fetchLocalCorrelation(lat, lng, radiusKm, pStr, ctrl.signal)
+        .then((res) => {
+          if (!ctrl.signal.aborted) {
+            if (res) setLocalCorrelation(res)
+            setLoadingCorrelation(false)
+          }
+        })
+        .catch(() => {
+          if (!ctrl.signal.aborted) setLoadingCorrelation(false)
+        })
+      fetchLocalTrend(lat, lng, radiusKm, pStr, ctrl.signal)
+        .then((trendRes) => {
+          if (!ctrl.signal.aborted) {
+            if (trendRes) setLocalTrend(trendRes)
+            setLoadingTrend(false)
+          }
+        })
+        .catch(() => {
+          if (!ctrl.signal.aborted) setLoadingTrend(false)
+        })
     }
 
     return () => ctrl.abort()
-  }, [activeTab, focus?.lat, focus?.lng, focus?.radiusKm, period, localHotspots, localPriority, localCorrelation, localTrend])
+  }, [activeTab, focus?.lat, focus?.lng, focus?.radiusKm, period])
 
   // Fetch raster tile metadata ONCE per (focus, period, active base layer) + refresh before expiry
   const activeRasterLayer: 'ndvi' | 'lst' | null = showNdvi ? 'ndvi' : showLst ? 'lst' : null
@@ -1198,12 +1216,28 @@ export function Explore() {
                 <span>Open Plantation Zone view</span>
                 <ChevronRight size={14} />
               </Link>
+              <Link
+                to={`/priority-zones${focus ? `?lat=${focus.lat.toFixed(4)}&lng=${focus.lng.toFixed(4)}&r=${focus.radiusKm}&period=${encodeURIComponent(String(period).toLowerCase())}${focus.name ? `&name=${encodeURIComponent(focus.name)}` : ''}` : ''}#ai-cooling-recommendations`}
+                className="neo-btn-accent flex w-full items-center justify-between rounded-[14px] px-3.5 py-2.5 text-[12px] font-semibold"
+              >
+                <span className="flex items-center gap-1.5">
+                  <Sparkles size={13} />
+                  <span>AI-Powered Cooling Recommendations</span>
+                </span>
+                <ChevronRight size={14} />
+              </Link>
             </div>
           )}
 
           {activeTab === 'trend' && (
             <div className="space-y-3">
-              {localCorrelation && localCorrelation.points.length >= 3 && (
+              {loadingCorrelation && !localCorrelation ? (
+                <div className="inset-field space-y-2 rounded-[14px] p-3">
+                  <div className="h-3.5 w-2/3 animate-pulse rounded bg-[var(--line)]/60" />
+                  <div className="h-24 w-full animate-pulse rounded-[10px] bg-[var(--line)]/35" />
+                  <p className="text-[11px] text-[var(--ink-2)]">Computing H3 NDVI vs Overpass LST regression...</p>
+                </div>
+              ) : localCorrelation && localCorrelation.points.length >= 3 ? (
                 <div className="inset-field rounded-[14px] p-3">
                   <div className="mb-1.5 flex items-center justify-between text-[11px]">
                     <span className="font-semibold text-[var(--ink)]">NDVI vs Overpass LST</span>
@@ -1211,37 +1245,92 @@ export function Explore() {
                       r={localCorrelation.r?.toFixed(2) ?? '--'} · R²={localCorrelation.r_squared?.toFixed(2) ?? '--'}
                     </span>
                   </div>
+
+                  {/* Interactive readout */}
+                  <div className="mb-1.5 flex items-center justify-between gap-2 rounded-[8px] bg-[var(--surface)] px-2.5 py-1 text-[10.5px] tabular-nums">
+                    {hoveredCorrPoint ? (
+                      <>
+                        <span className="truncate font-semibold text-[var(--ink)]">{hoveredCorrPoint.name}</span>
+                        <span className="shrink-0 text-[var(--accent)]">NDVI {hoveredCorrPoint.ndvi.toFixed(2)}</span>
+                        <span className="shrink-0 font-semibold text-[var(--heat)]">
+                          {hoveredCorrPoint.lst.toFixed(1)} °C
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-[var(--ink-2)]">Hover or click any point to inspect H3 unit</span>
+                    )}
+                  </div>
+
                   {(() => {
-                    const pts = localCorrelation.points as Array<{ ndvi: number; lst: number; hotspot?: boolean }>
+                    const pts = localCorrelation.points as Array<{
+                      id: string
+                      name: string
+                      ndvi: number
+                      lst: number
+                      hotspot?: boolean
+                    }>
                     const xs = pts.map((p) => p.ndvi)
                     const ys = pts.map((p) => p.lst)
                     const minX = Math.min(...xs)
                     const maxX = Math.max(...xs)
                     const minY = Math.min(...ys)
                     const maxY = Math.max(...ys)
-                    const sx = (x: number) => 16 + ((x - minX) / (maxX - minX || 1)) * 248
-                    const sy = (y: number) => 104 - ((y - minY) / (maxY - minY || 1)) * 88
+                    const sx = (x: number) => 26 + ((x - minX) / (maxX - minX || 1)) * 240
+                    const sy = (y: number) => 102 - ((y - minY) / (maxY - minY || 1)) * 86
                     const tr = localCorrelation.trend as { slope?: number; intercept?: number } | null
+                    const clampY = (y: number) => Math.max(12, Math.min(104, y))
                     return (
-                      <svg viewBox="0 0 280 120" className="w-full overflow-visible">
-                        <line x1="16" y1="104" x2="264" y2="104" stroke="var(--line)" strokeWidth="1" />
-                        <line x1="16" y1="16" x2="16" y2="104" stroke="var(--line)" strokeWidth="1" />
-                        {pts.slice(0, 180).map((p, idx) => (
-                          <circle
-                            key={idx}
-                            cx={sx(p.ndvi)}
-                            cy={sy(p.lst)}
-                            r={p.hotspot ? 3 : 2.1}
-                            fill={p.hotspot ? 'var(--heat)' : 'var(--accent)'}
-                            fillOpacity={p.hotspot ? 0.9 : 0.65}
-                          />
-                        ))}
+                      <svg
+                        viewBox="0 0 280 120"
+                        className="w-full overflow-visible"
+                        onMouseLeave={() => setHoveredCorrPoint(null)}
+                      >
+                        <line x1="26" y1="102" x2="268" y2="102" stroke="var(--line)" strokeWidth="1" />
+                        <line x1="26" y1="14" x2="26" y2="102" stroke="var(--line)" strokeWidth="1" />
+
+                        {/* Y-axis LST labels */}
+                        <text x="22" y="18" fontSize="8" textAnchor="end" fill="var(--heat)" className="font-mono">
+                          {maxY.toFixed(0)}°
+                        </text>
+                        <text x="22" y="102" fontSize="8" textAnchor="end" fill="var(--ink-2)" className="font-mono">
+                          {minY.toFixed(0)}°
+                        </text>
+
+                        {/* X-axis NDVI labels */}
+                        <text x="26" y="114" fontSize="8" fill="var(--ink-2)" className="font-mono">
+                          {minX.toFixed(2)}
+                        </text>
+                        <text x="266" y="114" fontSize="8" textAnchor="end" fill="var(--accent)" className="font-mono">
+                          NDVI {maxX.toFixed(2)}
+                        </text>
+
+                        {pts.slice(0, 180).map((p, idx) => {
+                          const active = hoveredCorrPoint?.id === p.id
+                          return (
+                            <circle
+                              key={p.id || idx}
+                              cx={sx(p.ndvi)}
+                              cy={sy(p.lst)}
+                              r={active ? 4.4 : p.hotspot ? 3 : 2.1}
+                              fill={p.hotspot ? 'var(--heat)' : 'var(--accent)'}
+                              fillOpacity={active ? 1 : p.hotspot ? 0.9 : 0.65}
+                              stroke={active ? 'var(--ink)' : 'none'}
+                              strokeWidth={active ? 1 : 0}
+                              className="cursor-pointer"
+                              onMouseEnter={() => setHoveredCorrPoint(p)}
+                              onClick={() => {
+                                const found = units.find((u) => u.properties.id === p.id)
+                                if (found) setSelectedUnit(found)
+                              }}
+                            />
+                          )
+                        })}
                         {tr?.slope !== undefined && tr?.intercept !== undefined && (
                           <line
                             x1={sx(minX)}
-                            y1={sy(tr.slope * minX + tr.intercept)}
+                            y1={clampY(sy(tr.slope * minX + tr.intercept))}
                             x2={sx(maxX)}
-                            y2={sy(tr.slope * maxX + tr.intercept)}
+                            y2={clampY(sy(tr.slope * maxX + tr.intercept))}
                             stroke="var(--ink)"
                             strokeWidth="1.4"
                             strokeDasharray="4 3"
@@ -1254,9 +1343,15 @@ export function Explore() {
                     <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--ink-2)]">{localCorrelation.note}</p>
                   )}
                 </div>
-              )}
+              ) : null}
 
-              {localTrend?.available && localTrend.points.length > 0 ? (
+              {loadingTrend && !localTrend ? (
+                <div className="inset-field space-y-2 rounded-[14px] p-3.5 text-[12px] text-[var(--ink-2)]">
+                  <div className="h-3.5 w-1/2 animate-pulse rounded bg-[var(--line)]/60" />
+                  <div className="h-24 w-full animate-pulse rounded-[10px] bg-[var(--line)]/35" />
+                  <p className="text-[11px]">Loading 12-month MODIS Terra LST &amp; Sentinel-2 NDVI series...</p>
+                </div>
+              ) : localTrend?.available && localTrend.points.length > 0 ? (
                 <TrendChart data={localTrend.points} />
               ) : (
                 <div className="inset-field rounded-[14px] p-3.5 text-[12px] leading-relaxed text-[var(--ink-2)]">
@@ -1264,7 +1359,7 @@ export function Explore() {
                     <Activity size={14} className="text-[var(--accent)]" />
                     <span>12-Month MODIS / S2 Trend</span>
                   </div>
-                  <p>{localTrend?.note || '12-month MODIS Terra LST & Sentinel-2 NDVI trends will be computed in Stage 5.'}</p>
+                  <p>{localTrend?.note || 'Insufficient cloud-free monthly satellite observations for this location.'}</p>
                 </div>
               )}
             </div>

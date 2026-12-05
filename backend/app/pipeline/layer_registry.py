@@ -1,5 +1,3 @@
-from app.seasons import resolve_period_dates
-
 NDVI_PALETTE = [
     "6E4B2A",  # -0.2 to 0.0: Brown / earthy (non-vegetated / very low)
     "A68A5B",  # 0.0 boundary

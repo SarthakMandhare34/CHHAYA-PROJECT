@@ -41,6 +41,7 @@ include = ["app*"]
 testpaths = ["tests"]
 pythonpath = ["."]
 asyncio_mode = "strict"
+asyncio_default_fixture_loop_scope = "function"
 markers = [
   "integration: live network tests (Overpass API)",
 ]

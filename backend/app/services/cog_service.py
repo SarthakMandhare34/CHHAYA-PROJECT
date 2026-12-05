@@ -33,11 +33,11 @@ from app.pipeline.gee_client import (
     build_s2_ndvi_with_meta,
     init_ee,
 )
+from app.seasons import resolve_period_dates
 from app.pipeline.layer_registry import (
     LAYER_REGISTRY,
     WORLDCOVER_CLASSES,
     classify_ndvi_detail,
-    resolve_period_dates,
 )
 from app.services.tile_cache import sanitize_key, tile_cache_manager
 

@@ -52,7 +52,12 @@ def _extract_json_object(raw: str) -> str:
     return txt
 
 
-def _call_groq_chat(messages: list[dict[str, str]], max_tokens: int = 800, temperature: float = 0.25) -> tuple[str | None, str]:
+def _call_groq_chat(
+    messages: list[dict[str, str]],
+    max_tokens: int = 800,
+    temperature: float = 0.25,
+    json_mode: bool = False,
+) -> tuple[str | None, str]:
     settings = get_settings()
     if not settings.groq_api_key:
         return None, "template"
@@ -71,12 +76,14 @@ def _call_groq_chat(messages: list[dict[str, str]], max_tokens: int = 800, tempe
     url = f"{settings.groq_base_url.rstrip('/')}/chat/completions"
 
     for model_name in candidates:
-        body = {
+        body: dict[str, Any] = {
             "model": model_name,
             "temperature": temperature,
             "max_tokens": max_tokens,
             "messages": messages,
         }
+        if json_mode:
+            body["response_format"] = {"type": "json_object"}
         for attempt in range(2):
             try:
                 t0 = time.monotonic()
@@ -85,6 +92,10 @@ def _call_groq_chat(messages: list[dict[str, str]], max_tokens: int = 800, tempe
                 if resp.status_code == 404:
                     logger.info("Groq model %s unavailable (404); trying next candidate", model_name)
                     break
+                if resp.status_code in (400, 422) and json_mode:
+                    # Retry without strict response_format if a candidate model rejects json_object mode
+                    body.pop("response_format", None)
+                    continue
                 if resp.status_code in (429, 500, 502, 503, 504):
                     time.sleep(0.8 * (2**attempt))
                     continue

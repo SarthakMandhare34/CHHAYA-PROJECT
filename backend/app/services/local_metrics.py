@@ -809,10 +809,12 @@ def get_local_trend(focus: Focus, months: int = 12) -> dict[str, Any]:
     """Compute and cache a monthly MODIS Terra LST + Sentinel-2 NDVI trend over the focus circle."""
     import datetime
 
-    cache_path = LOCAL_CACHE_DIR / f"{focus.cache_key}_trend_{months}_v1.json"
+    cache_path = LOCAL_CACHE_DIR / f"{focus.cache_key}_trend_{months}_v2.json"
     if cache_path.exists():
         try:
-            return json.loads(cache_path.read_text(encoding="utf-8"))
+            age_sec = time.time() - cache_path.stat().st_mtime
+            if age_sec < 7 * 86400:
+                return json.loads(cache_path.read_text(encoding="utf-8"))
         except Exception:
             pass
 
@@ -857,7 +859,10 @@ def get_local_trend(focus: Focus, months: int = 12) -> dict[str, Any]:
                     .rename("NDVI")
                     .updateMask(
                         img.select("SCL")
-                        .neq(3)
+                        .neq(0)
+                        .And(img.select("SCL").neq(1))
+                        .And(img.select("SCL").neq(3))
+                        .And(img.select("SCL").neq(6))
                         .And(img.select("SCL").neq(8))
                         .And(img.select("SCL").neq(9))
                         .And(img.select("SCL").neq(10))

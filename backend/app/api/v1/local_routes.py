@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from app.config import get_settings
-from app.utils.timing import TimingCollector, start_timing, clear_timing
+from app.utils.timing import start_timing, clear_timing
 from app.services.place_naming import enrich_units_with_names
 
 logger = logging.getLogger(__name__)
@@ -18,7 +18,6 @@ from app.db.session import get_db
 from app.schemas.api import (
     LocalCorrelationResponse,
     LocalHotspotsResponse,
-    LocalPriorityZonesResponse,
     LocalSummaryResponse,
     TrendResponse,
     make_local_meta,
@@ -729,4 +728,80 @@ def local_priority_zone_ask(payload: PriorityAskRequest):
         payload.zone,
         payload.area_context,
         payload.history,
+    )
+
+
+class CoolingRecommendationsRequest(BaseModel):
+    lat: float = Field(..., ge=-90.0, le=90.0)
+    lng: float = Field(..., ge=-180.0, le=180.0)
+    r: float = 3.0
+    period: str = "summer"
+    name: str | None = None
+    zone: dict[str, Any] | None = None
+
+
+async def _run_cooling_recommendations(
+    lat: float,
+    lng: float,
+    r: float,
+    period: str,
+    name: str | None,
+    zone: dict[str, Any] | None,
+):
+    from app.services.cooling_engine import generate_cooling_recommendations
+
+    focus = _focus_or_400(lat, lng, r)
+    resolved_name = name.strip() if name and name.strip() else None
+    if not resolved_name:
+        try:
+            resolved_name = await asyncio.wait_for(_focus_name(focus.lat, focus.lng, None), timeout=2.0)
+        except (HTTPException, asyncio.TimeoutError):
+            resolved_name = None
+
+    weather: dict[str, Any] | None = None
+    try:
+        w = await asyncio.wait_for(fetch_open_meteo_weather(focus.lat, focus.lng), timeout=2.5)
+        if not w.get("unavailable"):
+            weather = w
+    except Exception:
+        weather = None
+
+    result = await run_in_threadpool(
+        generate_cooling_recommendations,
+        focus=focus,
+        period=period,
+        place_name=resolved_name,
+        zone=zone,
+        weather=weather,
+    )
+    return result.model_dump()
+
+
+@router.post("/local/cooling-recommendations")
+async def local_cooling_recommendations_post(payload: CoolingRecommendationsRequest):
+    return await _run_cooling_recommendations(
+        lat=payload.lat,
+        lng=payload.lng,
+        r=payload.r,
+        period=payload.period,
+        name=payload.name,
+        zone=payload.zone,
+    )
+
+
+@router.get("/local/cooling-recommendations")
+async def local_cooling_recommendations_get(
+    lat: float = Query(..., ge=-90.0, le=90.0),
+    lng: float = Query(..., ge=-180.0, le=180.0),
+    r: float = Query(3.0),
+    period: str = Query("summer"),
+    name: str | None = Query(None),
+):
+    return await _run_cooling_recommendations(
+        lat=lat,
+        lng=lng,
+        r=r,
+        period=period,
+        name=name,
+        zone=None,
     )

@@ -335,12 +335,10 @@ export async function fetchLocalHotspots(
   signal?: AbortSignal,
 ): Promise<LocalHotspotsData | null> {
   try {
-    const res = await fetch(
+    return await fetchJsonDeduped<LocalHotspotsData>(
       `${API_BASE}/api/v1/local/hotspots?lat=${lat.toFixed(4)}&lng=${lng.toFixed(4)}&r=${radiusKm}&period=${encodeURIComponent(period.toLowerCase())}&limit=5`,
-      { signal },
+      { signal, ttlMs: 30_000 },
     )
-    if (!res.ok) return null
-    return (await res.json()) as LocalHotspotsData
   } catch (err) {
     if ((err as Error).name === 'AbortError') throw err
     return null
@@ -384,12 +382,10 @@ export async function fetchLocalPriorityZones(
   limit = 5,
 ): Promise<LocalPriorityZonesData | null> {
   try {
-    const res = await fetch(
+    return await fetchJsonDeduped<LocalPriorityZonesData>(
       `${API_BASE}/api/v1/local/priority-zones?lat=${lat.toFixed(4)}&lng=${lng.toFixed(4)}&r=${radiusKm}&period=${encodeURIComponent(period.toLowerCase())}&limit=${limit}`,
-      { signal },
+      { signal, ttlMs: 30_000 },
     )
-    if (!res.ok) return null
-    return (await res.json()) as LocalPriorityZonesData
   } catch (err) {
     if ((err as Error).name === 'AbortError') throw err
     return null
@@ -405,12 +401,10 @@ export async function fetchLocalPriorityGeoJSON(
   limit = 200,
 ): Promise<PriorityZoneGeoJSON | null> {
   try {
-    const res = await fetch(
+    return await fetchJsonDeduped<PriorityZoneGeoJSON>(
       `${API_BASE}/api/v1/local/priority-zones?lat=${lat.toFixed(4)}&lng=${lng.toFixed(4)}&r=${radiusKm}&period=${encodeURIComponent(period.toLowerCase())}&limit=${limit}&format=geojson`,
-      { signal },
+      { signal, ttlMs: 30_000 },
     )
-    if (!res.ok) return null
-    return (await res.json()) as PriorityZoneGeoJSON
   } catch (err) {
     if ((err as Error).name === 'AbortError') throw err
     return null
@@ -464,6 +458,136 @@ export async function askPriorityZoneQuestion(
   return (await res.json()) as { answer: string; model_used: string; ai_generated: boolean }
 }
 
+export interface CoolingIntervention {
+  name: string
+  category: string
+  priority: 'High' | 'Medium' | 'Low'
+  feasibility: string
+  reason: string
+  problem_addressed: string
+  requirements: string[]
+  water_requirements: string
+  estimated_cost: string | null
+  maintenance: string
+  expected_benefits: string
+  evidence_limitations: string
+  validation_required: boolean
+  field_verification: string[]
+}
+
+export interface CoolingMeasuredInputs {
+  location: {
+    name: string
+    lat: number
+    lng: number
+    radius_km: number
+    bbox_w_s_e_n: number[]
+    period: string
+    scope: 'neighborhood' | 'priority_zone'
+    zone_id: string | null
+  }
+  lst: {
+    mean_c: number | null
+    min_c: number | null
+    p90_c: number | null
+    max_c: number | null
+    delta_vs_surroundings_c: number | null
+    is_hotspot: boolean | null
+    source: string
+  }
+  ndvi: {
+    mean: number | null
+    min: number | null
+    max: number | null
+    delta_vs_surroundings: number | null
+    source: string
+  }
+  ndmi: { mean: number | null; interpretation: string; source: string }
+  ndwi: { mean: number | null; water_fraction: number | null; water_dominated: boolean; source: string }
+  bsi: { mean: number | null; interpretation: string; source: string }
+  land_cover: {
+    built_up_pct: number | null
+    tree_cover_pct: number | null
+    grass_bare_pct: number | null
+    wetland_pct: number | null
+    source: string
+  }
+  buildings: {
+    footprints_available: boolean
+    open_buildings_sample_count: number | null
+    open_buildings_capped: boolean
+    source: string
+  }
+  roads_and_infrastructure: {
+    available: boolean
+    road_segments_count: number | null
+    arterial_roads: string[]
+    civic_amenities_count: number | null
+    parks_mapped_count: number | null
+    note: string
+  }
+  open_spaces: {
+    plantable_ha: number
+    estimated_trees_capacity: number
+    population_exposed: number | null
+    expected_cooling_c: number | null
+  }
+  weather: { air_temp_celsius: number | null; humidity_pct: number | null; source: string }
+  scores: { urban_cooling_priority_score: number; plantation_suitability_score: number }
+  soil_properties_status: string
+  water_availability_status: string
+  cost_data_available: boolean
+  constraints: string[]
+  missing_or_unverified: string[]
+  satellites: string[]
+  data_confidence: { ndvi: string; lst: string; mask: string }
+}
+
+export interface CoolingRecommendationResponse {
+  location: string
+  scope: 'neighborhood' | 'priority_zone'
+  cooling_priority_score: number
+  plantation_suitability_score: number
+  overall_assessment: string
+  recommended_interventions: CoolingIntervention[]
+  missing_information: string[]
+  next_actions: string[]
+  measured_inputs: CoolingMeasuredInputs
+  ai_generated: boolean
+  fallback_used: boolean
+  fallback_message: string | null
+  model_used: string
+  generated_at: string
+}
+
+export async function fetchCoolingRecommendations(
+  params: {
+    lat: number
+    lng: number
+    radiusKm: RadiusKm
+    period: string
+    name?: string | null
+    zone?: Record<string, unknown> | null
+  },
+  signal?: AbortSignal,
+): Promise<CoolingRecommendationResponse | null> {
+  const res = await fetch(`${API_BASE}/api/v1/local/cooling-recommendations`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      lat: Number(params.lat.toFixed(4)),
+      lng: Number(params.lng.toFixed(4)),
+      r: params.radiusKm,
+      period: params.period.toLowerCase(),
+      name: params.name ?? null,
+      zone: params.zone ?? null,
+    }),
+    signal,
+  })
+  if (!res.ok) return null
+  return (await res.json()) as CoolingRecommendationResponse
+}
+
 export async function fetchLocalCorrelation(
   lat: number,
   lng: number,
@@ -472,12 +596,10 @@ export async function fetchLocalCorrelation(
   signal?: AbortSignal,
 ): Promise<LocalCorrelationData | null> {
   try {
-    const res = await fetch(
+    return await fetchJsonDeduped<LocalCorrelationData>(
       `${API_BASE}/api/v1/local/correlation?lat=${lat.toFixed(4)}&lng=${lng.toFixed(4)}&r=${radiusKm}&period=${encodeURIComponent(period.toLowerCase())}`,
-      { signal },
+      { signal, ttlMs: 30_000 },
     )
-    if (!res.ok) return null
-    return (await res.json()) as LocalCorrelationData
   } catch (err) {
     if ((err as Error).name === 'AbortError') throw err
     return null
@@ -492,12 +614,10 @@ export async function fetchLocalTrend(
   signal?: AbortSignal,
 ): Promise<CityTrendResponse | null> {
   try {
-    const res = await fetch(
+    return await fetchJsonDeduped<CityTrendResponse>(
       `${API_BASE}/api/v1/local/trend?lat=${lat.toFixed(4)}&lng=${lng.toFixed(4)}&r=${radiusKm}&period=${encodeURIComponent(period.toLowerCase())}&months=12`,
-      { signal },
+      { signal, ttlMs: 60_000 },
     )
-    if (!res.ok) return null
-    return (await res.json()) as CityTrendResponse
   } catch (err) {
     if ((err as Error).name === 'AbortError') throw err
     return null

@@ -10,7 +10,6 @@ import httpx
 from cachetools import TTLCache
 
 from app.config import get_settings
-from app.services.geo_focus import snap_latlng
 
 _geocode_cache: TTLCache = TTLCache(maxsize=512, ttl=86400)
 _reverse_cache: TTLCache = TTLCache(maxsize=2048, ttl=86400)

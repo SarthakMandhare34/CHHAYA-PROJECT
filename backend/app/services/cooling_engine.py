@@ -328,26 +328,34 @@ def _compute_backend_scores(
             round(_clamp(100.0 * (0.45 * heat_component + 0.35 * ndvi_deficit + 0.20 * exposure_component), 0.0, 100.0))
         )
 
-    # 2. Plantation Suitability Score (0-100)
+    # 2. Plantation Suitability / Sustainability Score (0-100)
     if water_dominated:
         plantation_suitability_score = 0
     else:
-        open_space_factor = _clamp(open_share_pct / 28.0, 0.0, 1.0)
+        pct_space = _clamp(open_share_pct / 20.0, 0.0, 1.0)
+        # Absolute plantable land benchmark: 1.5 ha for a single H3 zone, 40 ha for a full focus circle
+        ha_benchmark = 1.5 if zone else 40.0
+        abs_space = _clamp(plantable_ha / ha_benchmark, 0.0, 1.0)
+        space_score = max(pct_space, abs_space * 0.85)
+
         wc_open_factor = (
-            _clamp(float(grass_bare_pct) / 45.0, 0.0, 1.0)
+            _clamp(float(grass_bare_pct) / 40.0, 0.0, 1.0)
             if grass_bare_pct is not None
-            else open_space_factor
+            else space_score
         )
-        built_penalty = (
-            _clamp((float(built_up_pct) - 35.0) / 55.0, 0.0, 0.45)
-            if built_up_pct is not None and float(built_up_pct) > 35.0
-            else 0.0
+        moisture_factor = (
+            1.0
+            if (ndmi_mean is not None and float(ndmi_mean) >= 0.0)
+            else (0.65 if (ndmi_mean is not None and float(ndmi_mean) >= -0.10) else 0.40)
         )
-        moisture_bonus = 0.0
-        if ndmi_mean is not None:
-            moisture_bonus = 0.08 if float(ndmi_mean) >= 0.0 else (-0.08 if float(ndmi_mean) < -0.10 else 0.0)
-        bldg_bonus = 0.05 if stats.get("building_footprints_available") else -0.05
-        raw_suit = (0.55 * open_space_factor + 0.45 * wc_open_factor - built_penalty + moisture_bonus + bldg_bonus) * 100.0
+        ground_score = 0.65 * wc_open_factor + 0.35 * moisture_factor
+
+        unbuilt_score = (
+            1.0 - _clamp((float(built_up_pct) - 15.0) / 75.0, 0.0, 1.0)
+            if built_up_pct is not None
+            else (0.7 if stats.get("building_footprints_available") else 0.55)
+        )
+        raw_suit = (0.50 * space_score + 0.30 * ground_score + 0.20 * unbuilt_score) * 100.0
         plantation_suitability_score = int(round(_clamp(raw_suit, 0.0, 100.0)))
 
     # 3. Constraints

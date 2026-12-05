@@ -731,7 +731,7 @@ export function PriorityZones() {
 
               {aiExplain && (
                 <span className="rounded-full border border-[var(--line)] bg-[var(--surface-2)] px-2.5 py-1 font-mono text-[10.5px] text-[var(--ink-2)]">
-                  {aiExplain.ai_generated ? `LLM · ${aiExplain.model_used}` : 'Data Summary'}
+                  {aiExplain.ai_generated ? 'CHAAYA AI' : 'Data Summary'}
                 </span>
               )}
             </div>
@@ -857,7 +857,7 @@ export function PriorityZones() {
                         >
                           <div className="mb-0.5 flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--ink-2)]">
                             <span>{msg.role === 'user' ? 'You' : 'CHAAYA AI'}</span>
-                            {msg.model && <span className="font-mono font-normal">{msg.model}</span>}
+                            {msg.model === 'fallback' && <span className="font-mono font-normal">fallback</span>}
                           </div>
                           <div className="whitespace-pre-line">{msg.content}</div>
                         </div>

@@ -54,6 +54,7 @@ import {
 import {
   analyzeDrawnArea,
   fetchCogStatus,
+  fetchCoolingRecommendations,
   fetchLocalCorrelation,
   fetchLocalHotspots,
   fetchLocalPriorityZones,
@@ -67,6 +68,7 @@ import {
   searchLocations,
   type AnalyzeAreaResponse,
   type CityTrendResponse,
+  type CoolingRecommendationResponse,
   type GeeTileResponse,
   type LocalCorrelationData,
   type LocalHotspotsData,
@@ -208,6 +210,7 @@ export function Explore() {
   const [showUnitOutlines, setShowUnitOutlines] = useState(true)
   const [showHexFill, setShowHexFill] = useState(true)
   const [showLabels, setShowLabels] = useState(true)
+  const [showBuildings, setShowBuildings] = useState(true)
 
   const [mode3D, setMode3D] = useState(false)
   const [layerOpacityInput, setLayerOpacityInput] = useState(0.74)
@@ -225,6 +228,8 @@ export function Explore() {
   const [localPriority, setLocalPriority] = useState<LocalPriorityZonesData | null>(null)
   const [localCorrelation, setLocalCorrelation] = useState<LocalCorrelationData | null>(null)
   const [localTrend, setLocalTrend] = useState<CityTrendResponse | null>(null)
+  const [coolingRecs, setCoolingRecs] = useState<CoolingRecommendationResponse | null>(null)
+  const [loadingSustainability, setLoadingSustainability] = useState(false)
   const [loadingCorrelation, setLoadingCorrelation] = useState(false)
   const [loadingTrend, setLoadingTrend] = useState(false)
   const [hoveredCorrPoint, setHoveredCorrPoint] = useState<{
@@ -479,6 +484,7 @@ export function Explore() {
     setLocalPriority(null)
     setLocalCorrelation(null)
     setLocalTrend(null)
+    setCoolingRecs(null)
     setHoveredCorrPoint(null)
 
     let pending = 2
@@ -528,6 +534,37 @@ export function Explore() {
 
     return () => ctrl.abort()
   }, [focus?.lat, focus?.lng, focus?.radiusKm, period])
+
+  // Fetch Plantation Sustainability Score & Cooling Alternatives for the focused area
+  useEffect(() => {
+    if (!focus) {
+      setCoolingRecs(null)
+      setLoadingSustainability(false)
+      return
+    }
+    const ctrl = new AbortController()
+    setLoadingSustainability(true)
+    fetchCoolingRecommendations(
+      {
+        lat: focus.lat,
+        lng: focus.lng,
+        radiusKm: focus.radiusKm,
+        period: String(period).toLowerCase(),
+        name: focus.name,
+      },
+      ctrl.signal,
+    )
+      .then((res) => {
+        if (!ctrl.signal.aborted) {
+          setCoolingRecs(res)
+          setLoadingSustainability(false)
+        }
+      })
+      .catch(() => {
+        if (!ctrl.signal.aborted) setLoadingSustainability(false)
+      })
+    return () => ctrl.abort()
+  }, [focus?.lat, focus?.lng, focus?.radiusKm, focus?.name, period])
 
   // Lazy-load secondary tab telemetry without self-aborting concurrent requests
   useEffect(() => {
@@ -966,6 +1003,71 @@ export function Explore() {
                 )}
               </div>
 
+              {/* Plantation Sustainability Score Card */}
+              <div className="inset-field space-y-2 rounded-[16px] p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-2)]">
+                    Plantation Sustainability
+                  </span>
+                  {coolingRecs && (
+                    <span
+                      className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                        coolingRecs.plantation_suitability_score >= 65
+                          ? 'border-[var(--accent)]/35 bg-[var(--accent)]/12 text-[var(--accent)]'
+                          : coolingRecs.plantation_suitability_score >= 40
+                            ? 'border-amber-500/35 bg-amber-500/12 text-amber-700 dark:text-amber-300'
+                            : 'border-[var(--heat)]/35 bg-[var(--heat)]/12 text-[var(--heat)]'
+                      }`}
+                    >
+                      {coolingRecs.plantation_suitability_score >= 65
+                        ? 'Sustainable'
+                        : coolingRecs.plantation_suitability_score >= 40
+                          ? 'Constrained'
+                          : 'Use Alternatives'}
+                    </span>
+                  )}
+                </div>
+
+                {loadingSustainability && !coolingRecs ? (
+                  <div className="space-y-1.5">
+                    <div className="h-4 w-24 animate-pulse rounded bg-[var(--line)]/50" />
+                    <div className="h-3 w-full animate-pulse rounded bg-[var(--line)]/40" />
+                  </div>
+                ) : coolingRecs ? (
+                  <>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <div className="text-xl font-bold tabular-nums text-[var(--ink)]">
+                        {coolingRecs.plantation_suitability_score}
+                        <span className="text-[11.5px] font-normal text-[var(--ink-2)]"> / 100</span>
+                      </div>
+                      <span className="text-[10.5px] tabular-nums text-[var(--ink-2)]">
+                        {coolingRecs.measured_inputs.open_spaces.plantable_ha.toFixed(1)} ha open
+                        {coolingRecs.measured_inputs.land_cover.built_up_pct != null
+                          ? ` · ${coolingRecs.measured_inputs.land_cover.built_up_pct.toFixed(0)}% built`
+                          : ''}
+                      </span>
+                    </div>
+                    <p className="text-[11px] leading-snug text-[var(--ink-2)]">
+                      {coolingRecs.plantation_suitability_score >= 65
+                        ? 'Suitable for ground-level tree plantation based on unbuilt land & moisture.'
+                        : coolingRecs.plantation_suitability_score >= 40
+                          ? 'Partially suitable; pair targeted tree planting with cool roofs or shade corridors.'
+                          : 'Limited ground space for planting — prioritize cool roofs, rooftop gardens & shade corridors.'}
+                    </p>
+                    <Link
+                      to={`/priority-zones?lat=${focus.lat.toFixed(4)}&lng=${focus.lng.toFixed(4)}&r=${focus.radiusKm}&period=${encodeURIComponent(String(period).toLowerCase())}${focus.name ? `&name=${encodeURIComponent(focus.name)}` : ''}#ai-cooling-recommendations`}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--accent)] hover:underline"
+                    >
+                      <Sparkles size={11} />
+                      <span>View AI cooling alternatives</span>
+                      <ChevronRight size={12} />
+                    </Link>
+                  </>
+                ) : (
+                  <p className="text-[11px] text-[var(--ink-2)]">Suitability assessment unavailable for this area.</p>
+                )}
+              </div>
+
               <div className="grid grid-cols-2 gap-2.5">
                 <StatCard
                   label="Mean NDVI"
@@ -1138,23 +1240,13 @@ export function Explore() {
                   <span className="text-[10.5px] text-[var(--ink-2)]">{hotspotItems.length} shown</span>
                 </div>
                 {hotspotItems.length > 0 ? (
-                  <div className="space-y-2">
-                    <RankedList
-                      items={hotspotItems}
-                      onSelect={(id) => {
-                        const found = units.find((u) => u.properties.id === id)
-                        if (found) setSelectedUnit(found)
-                      }}
-                    />
-                    {localHotspots?.items?.slice(0, 3).map((item, idx) =>
-                      item.reason ? (
-                        <div key={idx} className="inset-field rounded-[10px] px-2.5 py-1.5 text-[11px] text-[var(--ink-2)]">
-                          <span className="font-semibold text-[var(--ink)]">{String(item.name ?? '')}: </span>
-                          {String(item.reason)}
-                        </div>
-                      ) : null,
-                    )}
-                  </div>
+                  <RankedList
+                    items={hotspotItems}
+                    onSelect={(id) => {
+                      const found = units.find((u) => u.properties.id === id)
+                      if (found) setSelectedUnit(found)
+                    }}
+                  />
                 ) : (
                   <div className="inset-field rounded-[14px] p-3.5 text-[12px] leading-relaxed text-[var(--ink-2)]">
                     <div className="mb-1 flex items-center gap-1.5 font-semibold text-[var(--ink)]">
@@ -1392,6 +1484,7 @@ export function Explore() {
         showUnitOutlines={showUnitOutlines}
         showHexFill={showHexFill}
         showLabels={showLabels}
+        showBuildings={showBuildings}
         isDark={isDark}
         layerOpacity={layerOpacity}
         geeTileUrl={singleDateMetrics?.tile_url ?? geeTileMeta?.tile_url ?? null}
@@ -1685,6 +1778,11 @@ export function Explore() {
               label="Place & road labels"
               checked={showLabels}
               onChange={setShowLabels}
+            />
+            <LayerSwitchRow
+              label="Buildings & footprints (OSM)"
+              checked={showBuildings}
+              onChange={setShowBuildings}
             />
           </section>
 

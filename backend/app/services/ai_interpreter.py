@@ -16,10 +16,10 @@ _ai_cache: TTLCache = TTLCache(maxsize=128, ttl=3600)
 _zone_explain_cache: TTLCache = TTLCache(maxsize=256, ttl=3600)
 
 FALLBACK_CHAT_MODELS = [
+    "qwen/qwen3.8-27b",
+    "openai/gpt-oss-20b",
     "llama-3.3-70b-versatile",
     "llama-3.1-8b-instant",
-    "openai/gpt-oss-120b",
-    "openai/gpt-oss-20b",
 ]
 
 CHAAYA_DOMAIN_TRAINING = """

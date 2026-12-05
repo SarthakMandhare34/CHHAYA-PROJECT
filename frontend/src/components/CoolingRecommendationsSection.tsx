@@ -163,7 +163,7 @@ export function CoolingRecommendationsSection({
                   : 'Deterministic backend rule-based fallback'
               }
             >
-              {data.ai_generated ? `AI · ${data.model_used}` : 'Rule-Based Fallback'}
+              {data.ai_generated ? 'CHAAYA AI' : 'Rule-Based Fallback'}
             </span>
           )}
 

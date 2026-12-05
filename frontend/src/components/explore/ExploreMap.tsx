@@ -62,6 +62,7 @@ interface ExploreMapProps {
   showUnitOutlines: boolean
   showHexFill?: boolean
   showLabels?: boolean
+  showBuildings?: boolean
   isDark: boolean
   layerOpacity?: number
   geeTileUrl?: string | null
@@ -120,6 +121,7 @@ export default function ExploreMap({
   showUnitOutlines,
   showHexFill = true,
   showLabels = true,
+  showBuildings = true,
   isDark,
   layerOpacity = 0.7,
   geeTileUrl,
@@ -427,6 +429,54 @@ export default function ExploreMap({
           'line-color': ['case', ['==', ['get', 'isSelected'], true], '#10282A', 'rgba(31,111,84,0.45)'],
           'line-width': ['case', ['==', ['get', 'isSelected'], true], 2.5, 1.1],
           'line-opacity': 0.85,
+        },
+      })
+
+      // OpenFreeMap vector building footprints (2D + 3D extrusion) above raster/hex fill
+      map.addLayer({
+        id: 'buildings-fill',
+        type: 'fill',
+        source: 'openfreemap',
+        'source-layer': 'building',
+        minzoom: 13,
+        layout: {
+          visibility: showBuildings && !mode3D ? 'visible' : 'none',
+        },
+        paint: {
+          'fill-color': isDark ? '#334155' : '#cbd5e1',
+          'fill-opacity': 0.52,
+        },
+      })
+
+      map.addLayer({
+        id: 'buildings-outline',
+        type: 'line',
+        source: 'openfreemap',
+        'source-layer': 'building',
+        minzoom: 13.5,
+        layout: {
+          visibility: showBuildings && !mode3D ? 'visible' : 'none',
+        },
+        paint: {
+          'line-color': isDark ? 'rgba(226, 232, 240, 0.55)' : 'rgba(15, 23, 42, 0.45)',
+          'line-width': 0.8,
+        },
+      })
+
+      map.addLayer({
+        id: 'buildings-extrusion',
+        type: 'fill-extrusion',
+        source: 'openfreemap',
+        'source-layer': 'building',
+        minzoom: 13,
+        layout: {
+          visibility: showBuildings && mode3D ? 'visible' : 'none',
+        },
+        paint: {
+          'fill-extrusion-color': isDark ? '#475569' : '#cbd5e1',
+          'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 8],
+          'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
+          'fill-extrusion-opacity': 0.78,
         },
       })
 
@@ -820,7 +870,31 @@ export default function ExploreMap({
       map.setLayoutProperty('wards-fill', 'visibility', mode3D ? 'none' : 'visible')
       map.setLayoutProperty('wards-extrusion', 'visibility', mode3D ? 'visible' : 'none')
     }
-  }, [mode3D])
+    if (map.getLayer('buildings-fill')) {
+      map.setLayoutProperty('buildings-fill', 'visibility', showBuildings && !mode3D ? 'visible' : 'none')
+    }
+    if (map.getLayer('buildings-outline')) {
+      map.setLayoutProperty('buildings-outline', 'visibility', showBuildings && !mode3D ? 'visible' : 'none')
+    }
+    if (map.getLayer('buildings-extrusion')) {
+      map.setLayoutProperty('buildings-extrusion', 'visibility', showBuildings && mode3D ? 'visible' : 'none')
+    }
+  }, [mode3D, showBuildings])
+
+  // Sync building colors on theme toggle
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !mapReady) return
+    if (map.getLayer('buildings-fill')) {
+      map.setPaintProperty('buildings-fill', 'fill-color', isDark ? '#334155' : '#cbd5e1')
+    }
+    if (map.getLayer('buildings-outline')) {
+      map.setPaintProperty('buildings-outline', 'line-color', isDark ? 'rgba(226, 232, 240, 0.55)' : 'rgba(15, 23, 42, 0.45)')
+    }
+    if (map.getLayer('buildings-extrusion')) {
+      map.setPaintProperty('buildings-extrusion', 'fill-extrusion-color', isDark ? '#475569' : '#cbd5e1')
+    }
+  }, [isDark, mapReady])
 
   // Update GeoJSON source when H3 units/layers/selection change
   useEffect(() => {

@@ -528,11 +528,12 @@
   --radius-control: 14px;
   --radius-card: 20px;
   --radius-panel: 24px;
-  --radius-sheet: 26px;
-  --glass-blur: 18px;
-  --glass-blur-mobile: 10px;
-  --glass-saturate: 160%;
+  --radius-sheet: 28px;
+  --glass-blur: 20px;
+  --glass-blur-mobile: 12px;
+  --glass-saturate: 165%;
   --ease-ios: cubic-bezier(0.22, 1, 0.36, 1);
+  --space-touch-min: 44px;
 }
 
 .dark,
@@ -623,6 +624,24 @@
   box-shadow:
     inset 0 1px 0 rgba(187, 248, 214, 0.14),
     0 14px 34px -8px rgba(2, 8, 10, 0.58);
+}
+
+.glass-sheet {
+  background-color: color-mix(in srgb, var(--surface) 84%, transparent);
+  backdrop-filter: blur(calc(var(--glass-blur) + 4px)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(calc(var(--glass-blur) + 4px)) saturate(var(--glass-saturate));
+  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    0 24px 56px -12px rgba(16, 40, 42, 0.28);
+}
+
+.dark .glass-sheet,
+[data-theme='dark'] .glass-sheet {
+  background-color: color-mix(in srgb, var(--surface) 78%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(187, 248, 214, 0.16),
+    0 24px 60px -12px rgba(2, 8, 10, 0.74);
 }
 
 /* From Uiverse.io by Uncannypotato69 - https://uiverse.io/Uncannypotato69/gentle-mule-75, MIT License, Copyright (c) Uncannypotato69
@@ -742,9 +761,34 @@
 
   .glass-bar,
   .glass-panel,
-  .explore-panel {
-    backdrop-filter: blur(var(--glass-blur-mobile)) saturate(135%);
-    -webkit-backdrop-filter: blur(var(--glass-blur-mobile)) saturate(135%);
+  .explore-panel,
+  .glass-sheet {
+    backdrop-filter: blur(var(--glass-blur-mobile)) saturate(140%);
+    -webkit-backdrop-filter: blur(var(--glass-blur-mobile)) saturate(140%);
+  }
+
+  .neu-btn-primary,
+  .neu-btn-secondary,
+  .neu-btn-on-forest,
+  .neu-icon-btn {
+    box-shadow:
+      inset 0 1.5px 3px 0 rgba(255, 255, 255, 0.5),
+      inset 0 -1.5px 3px 0 rgba(23, 40, 47, 0.25),
+      0 -1.5px 8px 0 rgba(255, 255, 255, 0.55),
+      0 1.5px 8px 0 rgba(23, 40, 47, 0.18);
+  }
+
+  .neu-card {
+    box-shadow:
+      5px 5px 12px rgba(23, 40, 47, 0.11),
+      -5px -5px 12px rgba(255, 255, 255, 0.88);
+  }
+
+  .dark .neu-card,
+  [data-theme='dark'] .neu-card {
+    box-shadow:
+      5px 5px 14px #0c161a,
+      -4px -4px 12px #223b45;
   }
 
   .neo-btn {
@@ -767,7 +811,8 @@
 @media (prefers-reduced-transparency: reduce) {
   .glass-bar,
   .glass-panel,
-  .explore-panel {
+  .explore-panel,
+  .glass-sheet {
     background-color: var(--surface);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
@@ -778,6 +823,7 @@
   .glass-bar,
   .glass-panel,
   .explore-panel,
+  .glass-sheet,
   .neo-btn,
   .neo-btn-accent,
   .neu-btn-primary,

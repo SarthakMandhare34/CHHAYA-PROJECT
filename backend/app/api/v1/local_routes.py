@@ -805,3 +805,46 @@ async def local_cooling_recommendations_get(
         name=name,
         zone=None,
     )
+
+
+@router.post("/local/tree-recommendations")
+async def local_tree_recommendations_post(payload: CoolingRecommendationsRequest):
+    from app.services.tree_recommender import generate_tree_recommendations
+
+    focus = _focus_or_400(payload.lat, payload.lng, payload.r)
+    resolved_name = payload.name.strip() if payload.name and payload.name.strip() else None
+    if not resolved_name:
+        try:
+            resolved_name = await asyncio.wait_for(_focus_name(focus.lat, focus.lng, None), timeout=2.0)
+        except (HTTPException, asyncio.TimeoutError):
+            resolved_name = None
+    res = await run_in_threadpool(
+        generate_tree_recommendations,
+        focus=focus,
+        period=payload.period,
+        place_name=resolved_name,
+        zone=payload.zone,
+    )
+    return res.model_dump()
+
+
+@router.get("/local/tree-recommendations")
+async def local_tree_recommendations_get(
+    lat: float = Query(..., ge=-90.0, le=90.0),
+    lng: float = Query(..., ge=-180.0, le=180.0),
+    r: float = Query(3.0),
+    period: str = Query("summer"),
+    name: str | None = Query(None),
+):
+    from app.services.tree_recommender import generate_tree_recommendations
+
+    focus = _focus_or_400(lat, lng, r)
+    resolved_name = name.strip() if name and name.strip() else None
+    res = await run_in_threadpool(
+        generate_tree_recommendations,
+        focus=focus,
+        period=period,
+        place_name=resolved_name,
+        zone=None,
+    )
+    return res.model_dump()

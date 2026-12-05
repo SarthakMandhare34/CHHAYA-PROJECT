@@ -359,3 +359,25 @@ def get_collaboration_request(request_id: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Collaboration request not found.")
     org = db.get(Organisation, req.organisation_id)
     return _to_collab_out(req, org)
+
+
+class CollaborationStatusUpdate(BaseModel):
+    request_status: Literal["Pending", "Contacted", "Accepted", "Rejected"]
+
+
+@router.patch("/api/v1/collaboration-requests/{request_id}/status", response_model=CollaborationOut)
+@router.patch("/collaboration-requests/{request_id}/status", response_model=CollaborationOut)
+def update_collaboration_status(
+    request_id: str,
+    payload: CollaborationStatusUpdate,
+    db: Session = Depends(get_db),
+):
+    """Prototype endpoint to update collaboration status (no user auth in current version)."""
+    req = db.get(CollaborationRequest, request_id)
+    if not req:
+        raise HTTPException(status_code=404, detail="Collaboration request not found.")
+    req.request_status = payload.request_status
+    db.commit()
+    db.refresh(req)
+    org = db.get(Organisation, req.organisation_id)
+    return _to_collab_out(req, org)

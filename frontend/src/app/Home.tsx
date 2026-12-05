@@ -407,7 +407,7 @@ export function Home() {
             <button
               type="button"
               onClick={() => setReportOpen(true)}
-              className="neo-btn-accent hidden cursor-pointer rounded-[12px] px-4 py-2 text-[12.5px] font-semibold xl:inline-flex"
+              className="neo-btn-accent hidden cursor-pointer rounded-[14px] px-3.5 py-2 text-[12.5px] font-semibold md:inline-flex"
             >
               Sample Report
             </button>
@@ -458,7 +458,7 @@ export function Home() {
                   setMenuOpen(false)
                   setReportOpen(true)
                 }}
-                className="neo-btn-accent mt-2 cursor-pointer rounded-full px-5 py-3 text-sm font-semibold"
+                className="neo-btn-accent mt-2 min-h-[44px] cursor-pointer rounded-[14px] px-5 py-3 text-sm font-semibold"
               >
                 View Sample Report
               </button>
@@ -479,7 +479,7 @@ export function Home() {
             <p className="mb-5 text-xs font-bold uppercase tracking-[0.28em] text-[#344C44] dark:text-[#BBF8D6]">
               Climate intelligence for resilient cities
             </p>
-            <h1 className="font-display text-[clamp(5rem,15vw,10rem)] font-extrabold leading-[0.9] tracking-[-0.08em] text-[#17282F] dark:text-[#E9F6ED]">
+            <h1 className="font-display text-[clamp(4.25rem,15vw,10rem)] font-extrabold leading-[0.9] tracking-[-0.08em] text-[#17282F] dark:text-[#E9F6ED]">
               छा<span className="text-[#1E5A41] dark:text-[#C6EF77]">YA</span>
             </h1>
             <p className="mt-7 text-xs font-bold tracking-[0.42em] text-[#344C44] dark:text-[#9EBCB0]">
@@ -603,7 +603,7 @@ export function Home() {
                   <Layers3 size={15} className="text-[#1E5A41] dark:text-[#C6EF77]" />
                   Explore map layers
                 </div>
-                <div className="neu-inset-tray flex rounded-full p-1">
+                <div className="neu-inset-tray flex max-w-full flex-wrap justify-center gap-0.5 rounded-[18px] p-1 sm:flex-nowrap sm:rounded-full">
                   {journeySteps.map((step, index) => (
                     <button
                       type="button"
@@ -1024,7 +1024,7 @@ export function Home() {
                   <h3 className="mt-1 font-display text-2xl font-bold tracking-tight text-[#17282F] dark:text-[#E9F6ED]">
                     Shivaji Nagar
                   </h3>
-                  <div className="mt-6 grid grid-cols-3 gap-3">
+                  <div className="mt-6 grid grid-cols-1 gap-2.5 min-[380px]:grid-cols-3 sm:gap-3">
                     {[
                       ['42.8°C', 'Peak surface heat'],
                       ['32%', 'Canopy gap'],
@@ -1032,7 +1032,7 @@ export function Home() {
                     ].map(([value, label]) => (
                       <div
                         key={label}
-                        className="rounded-2xl bg-[#F2F6F9] p-3 dark:bg-[#132228] sm:p-4"
+                        className="min-w-0 rounded-2xl bg-[#F2F6F9] p-3 dark:bg-[#132228] sm:p-4"
                       >
                         <p className="font-display text-lg font-extrabold text-[#1E5A41] dark:text-[#C6EF77] sm:text-xl">
                           {value}
@@ -1098,7 +1098,7 @@ export function Home() {
           </div>
           <a
             href="#top"
-            className="inline-flex items-center gap-2 rounded-full border border-white/80 bg-[#FAFCFE] px-4 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-[#17282F] shadow-[4px_4px_10px_rgba(23,40,47,0.12),-4px_-4px_10px_#FFFFFF] transition-all hover:-translate-y-0.5 hover:text-[#1E5A41] active:translate-y-0 active:shadow-[inset_3px_3px_7px_rgba(23,40,47,0.14),inset_-3px_-3px_7px_#FFFFFF] dark:border-[#BBF8D6]/20 dark:bg-[#17282F] dark:text-[#E9F6ED] dark:shadow-[4px_4px_10px_#081014,-3px_-3px_8px_#1e343d] dark:hover:text-[#C6EF77]"
+            className="neo-btn inline-flex min-h-[40px] items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-[var(--ink)] hover:text-[var(--accent)]"
           >
             Back to top
             <ChevronDown size={15} className="rotate-180" />
@@ -1123,9 +1123,9 @@ export function Home() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="sample-report-title"
-            className="report-modal max-h-[92svh] w-full max-w-4xl overflow-y-auto rounded-t-[2rem] border border-[#17282F]/15 bg-[#FAFBFD] shadow-2xl dark:border-[#BBF8D6]/15 dark:bg-[#17282F] sm:rounded-[2rem]"
+            className="report-modal glass-sheet max-h-[92svh] w-full max-w-4xl overflow-y-auto rounded-t-[28px] pb-[max(1rem,env(safe-area-inset-bottom))] sm:rounded-[28px] sm:pb-0"
           >
-            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#17282F]/10 bg-[#FAFBFD]/95 px-5 py-4 backdrop-blur dark:border-[#BBF8D6]/12 dark:bg-[#17282F]/95 sm:px-7">
+            <div className="glass-bar sticky top-0 z-10 flex items-center justify-between px-5 py-4 sm:px-7">
               <div className="flex items-center gap-3">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#BBF8D6] text-[#1E5A41] dark:bg-[#1E5A41] dark:text-[#C6EF77]">
                   <FileText size={19} />

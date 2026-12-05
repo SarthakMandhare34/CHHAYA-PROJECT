@@ -113,7 +113,7 @@ export function NgoFieldSubmit() {
   }
 
   return (
-    <div className="chhaya-app-bg min-h-screen px-4 py-8 text-[var(--ink)]">
+    <div className="chhaya-app-bg min-h-screen px-3.5 py-6 pb-[max(2rem,env(safe-area-inset-bottom))] text-[var(--ink)] sm:px-5 sm:py-8">
       <div className="mx-auto max-w-2xl space-y-5">
         <div className="explore-panel p-5 sm:p-6">
           <div className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent)]/12 px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent)]">
@@ -148,7 +148,7 @@ export function NgoFieldSubmit() {
               </div>
 
               {/* Form mode switch */}
-              <div className="inset-field mt-5 inline-flex rounded-[12px] p-1 text-[12px]">
+              <div className="inset-field mt-5 flex w-full rounded-[14px] p-1 text-[12px] sm:inline-flex sm:w-auto">
                 <button
                   type="button"
                   onClick={() => {
@@ -156,11 +156,11 @@ export function NgoFieldSubmit() {
                     setSubmitError(null)
                     setSubmitSuccess(null)
                   }}
-                  className={`inline-flex items-center gap-1.5 rounded-[9px] px-3 py-1.5 font-semibold ${
+                  className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-[10px] px-3 py-2 font-semibold sm:flex-initial ${
                     tab === 'update' ? 'neo-btn-accent' : 'text-[var(--ink-2)]'
                   }`}
                 >
-                  <Trees size={13} /> Plantation Update
+                  <Trees size={13} className="shrink-0" /> Plantation Update
                 </button>
                 <button
                   type="button"
@@ -169,11 +169,11 @@ export function NgoFieldSubmit() {
                     setSubmitError(null)
                     setSubmitSuccess(null)
                   }}
-                  className={`inline-flex items-center gap-1.5 rounded-[9px] px-3 py-1.5 font-semibold ${
+                  className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-[10px] px-3 py-2 font-semibold sm:flex-initial ${
                     tab === 'survival' ? 'neo-btn-accent' : 'text-[var(--ink-2)]'
                   }`}
                 >
-                  <HeartPulse size={13} /> Survival Check
+                  <HeartPulse size={13} className="shrink-0" /> Survival Check
                 </button>
               </div>
 

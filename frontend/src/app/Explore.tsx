@@ -1612,7 +1612,7 @@ export function Explore() {
 
       {/* Phone Compact Floating Top Bar */}
       <header className="glass-panel fixed left-3 right-3 top-3 z-30 flex items-center justify-between gap-2 rounded-[18px] px-3 py-2 md:hidden">
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <NeoButton onClick={() => setMobileMenuOpen((v) => !v)} aria-label="Open menu" className="!min-h-[38px] !px-2.5 !py-1.5">
             <Menu size={16} />
           </NeoButton>
@@ -1981,7 +1981,7 @@ export function Explore() {
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs lg:hidden" onClick={() => setMobileMenuOpen(false)}>
           <div
-            className="explore-panel flex h-full w-[min(18.5rem,calc(100vw-2.5rem))] flex-col justify-between rounded-r-[24px] p-5"
+            className="glass-sheet flex h-full w-[min(18.5rem,calc(100vw-2.5rem))] flex-col justify-between rounded-r-[24px] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
             onClick={(e) => e.stopPropagation()}
           >
             <div>
@@ -1989,8 +1989,8 @@ export function Explore() {
                 <span className="font-display text-[22px] font-extrabold tracking-[-0.07em]">
                   छा<span className="text-[var(--accent)]">YA</span>
                 </span>
-                <button type="button" onClick={() => setMobileMenuOpen(false)} aria-label="Close menu">
-                  <X size={18} />
+                <button type="button" onClick={() => setMobileMenuOpen(false)} aria-label="Close menu" className="neo-btn inline-flex h-9 w-9 items-center justify-center rounded-[11px]">
+                  <X size={16} />
                 </button>
               </div>
               <nav className="mt-6 flex flex-col gap-1.5 text-[14px]">
@@ -2023,13 +2023,13 @@ export function Explore() {
       {mobileFiltersOpen && (
         <div className="fixed inset-0 z-50 bg-black/40 lg:hidden" onClick={() => setMobileFiltersOpen(false)}>
           <div
-            className="explore-panel ml-auto flex h-full w-80 max-w-full flex-col gap-4 overflow-y-auto p-4"
+            className="glass-sheet ml-auto flex h-full w-[min(20rem,calc(100vw-1.5rem))] flex-col gap-4 overflow-y-auto rounded-l-[24px] p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
               <h3 className="font-display text-[17px] font-semibold">Place & Layers</h3>
-              <button type="button" onClick={() => setMobileFiltersOpen(false)} aria-label="Close filters">
-                <X size={18} />
+              <button type="button" onClick={() => setMobileFiltersOpen(false)} aria-label="Close filters" className="neo-btn inline-flex h-9 w-9 items-center justify-center rounded-[11px]">
+                <X size={16} />
               </button>
             </div>
 

@@ -639,3 +639,16 @@ investigation, identify candidate spaces for greening, support locally
 validated plantation planning, and monitor implementation and outcomes.
 Its purpose is to turn environmental data into practical, transparent,
 and monitorable urban greening decisions.**
+
+------------------------------------------------------------------------
+
+## 18. Group Hackathon Implementation & Closure Status
+
+**Status:** Completed Group Hackathon Prototype.
+
+Implemented end-to-end across `backend/` (FastAPI, GEE, H3, SQLAlchemy) and `frontend/` (React, TypeScript, MapLibre GL, Tailwind CSS v4):
+
+-   **Explore Your City (`/explore`):** Google Earth Engine Sentinel-2 NDVI, Landsat 8/9 LST, NASA GIBS scene layers, custom polygon/rectangle/circle/GeoJSON drawing, and source verification links.
+-   **Priority & Plantation Zones (`/priority-zones`, `/plantation-zone`):** H3 priority scoring, Plantation Sustainability Scoring, Groq LLM Q&A with deterministic fallbacks, site-specific cooling recommendations, and GBIF-verified native tree recommendations with cost estimation.
+-   **Organisation & Field Progress (`/organization`, `/ngo-submit/:token`):** BMC NGO Directory 2025, collaboration requests, project/zone tracking (`field_projects`, `field_zones`, `field_updates`, `survival_checks`), and tokenized public NGO update links with photo uploads.
+-   **Responsive UI:** Unified iOS-style glassmorphism × neumorphism design system across mobile (`320px+`), tablet, and desktop breakpoints.

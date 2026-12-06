@@ -13,6 +13,7 @@ logs/
 .tmp-*
 backend/data/cogs/
 backend/data/tile_cache/
+backend/data/field_uploads/
 /.figma/design-context/
 frontend/.figma/design-context/
 
